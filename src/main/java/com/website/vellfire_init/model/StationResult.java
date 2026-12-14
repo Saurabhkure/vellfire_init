@@ -9,6 +9,10 @@ import java.util.List;
  */
 public class StationResult {
 
+    // ---- Card preview limits ----
+    static final int AMENITY_PREVIEW_LIMIT   = 3;
+    static final int FUEL_TYPE_PREVIEW_LIMIT = 4;
+
     // ---- Identity ----
     private String placeId;
     private String name;
@@ -36,10 +40,18 @@ public class StationResult {
 
     // ---- Station details ----
     private WashroomAvailability washroomAvailability = WashroomAvailability.UNKNOWN;
+    private List<String> amenities;
     private List<String> fuelTypes;
+    private List<String> fuelBrands;
+    private Boolean coco;
     private Double googleRating;
     private Integer googleRatingCount;
     private String openStatus;
+
+    // ---- Fuel outlet dataset match ----
+    private OutletMatchConfidence outletMatchConfidence;
+    private Long outletMatchDistanceMeters;
+    private StationBrand datasetBrand;
 
     // ---- Maps hand-off ----
     private String mapsUrl;
@@ -97,8 +109,17 @@ public class StationResult {
     public WashroomAvailability getWashroomAvailability() { return washroomAvailability; }
     public void setWashroomAvailability(WashroomAvailability washroomAvailability) { this.washroomAvailability = washroomAvailability; }
 
+    public List<String> getAmenities() { return amenities; }
+    public void setAmenities(List<String> amenities) { this.amenities = amenities; }
+
     public List<String> getFuelTypes() { return fuelTypes; }
     public void setFuelTypes(List<String> fuelTypes) { this.fuelTypes = fuelTypes; }
+
+    public List<String> getFuelBrands() { return fuelBrands; }
+    public void setFuelBrands(List<String> fuelBrands) { this.fuelBrands = fuelBrands; }
+
+    public Boolean getCoco() { return coco; }
+    public void setCoco(Boolean coco) { this.coco = coco; }
 
     public Double getGoogleRating() { return googleRating; }
     public void setGoogleRating(Double googleRating) { this.googleRating = googleRating; }
@@ -108,6 +129,15 @@ public class StationResult {
 
     public String getOpenStatus() { return openStatus; }
     public void setOpenStatus(String openStatus) { this.openStatus = openStatus; }
+
+    public OutletMatchConfidence getOutletMatchConfidence() { return outletMatchConfidence; }
+    public void setOutletMatchConfidence(OutletMatchConfidence outletMatchConfidence) { this.outletMatchConfidence = outletMatchConfidence; }
+
+    public Long getOutletMatchDistanceMeters() { return outletMatchDistanceMeters; }
+    public void setOutletMatchDistanceMeters(Long outletMatchDistanceMeters) { this.outletMatchDistanceMeters = outletMatchDistanceMeters; }
+
+    public StationBrand getDatasetBrand() { return datasetBrand; }
+    public void setDatasetBrand(StationBrand datasetBrand) { this.datasetBrand = datasetBrand; }
 
     public String getMapsUrl() { return mapsUrl; }
     public void setMapsUrl(String mapsUrl) { this.mapsUrl = mapsUrl; }
@@ -139,6 +169,46 @@ public class StationResult {
 
     public String getWashroomDisplayLabel() {
         return washroomAvailability != null ? washroomAvailability.toDisplayLabel() : WashroomAvailability.UNKNOWN.toDisplayLabel();
+    }
+
+    /** Brand from the station name; falls back to the matched dataset outlet's brand when the name has none. */
+    public StationBrand getBrand() {
+        StationBrand fromName = StationBrand.fromName(name);
+        return fromName == StationBrand.UNKNOWN && datasetBrand != null ? datasetBrand : fromName;
+    }
+
+    public boolean isOutletMatched() {
+        return outletMatchConfidence != null;
+    }
+
+    /** Amenities from an approved source, or an empty list when none are known (never sample values). */
+    public List<String> getDisplayAmenities() {
+        return amenities != null ? amenities : List.of();
+    }
+
+    /** First few amenities for the card; the rest are summarised by {@link #getMoreAmenitiesCount()}. */
+    public List<String> getAmenityPreview() {
+        List<String> all = getDisplayAmenities();
+        return all.subList(0, Math.min(all.size(), AMENITY_PREVIEW_LIMIT));
+    }
+
+    public int getMoreAmenitiesCount() {
+        return Math.max(0, getDisplayAmenities().size() - AMENITY_PREVIEW_LIMIT);
+    }
+
+    /** Fuel types from an approved source, or an empty list when none are known (never sample values). */
+    public List<String> getDisplayFuelTypes() {
+        return fuelTypes != null ? fuelTypes : List.of();
+    }
+
+    /** First few fuel types for the chip row; the rest are summarised by {@link #getMoreFuelTypesCount()}. */
+    public List<String> getFuelTypePreview() {
+        List<String> all = getDisplayFuelTypes();
+        return all.subList(0, Math.min(all.size(), FUEL_TYPE_PREVIEW_LIMIT));
+    }
+
+    public int getMoreFuelTypesCount() {
+        return Math.max(0, getDisplayFuelTypes().size() - FUEL_TYPE_PREVIEW_LIMIT);
     }
 
     public boolean isRoutingSuccessful() {

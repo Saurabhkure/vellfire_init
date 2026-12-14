@@ -1,4 +1,4 @@
-# Petrol Pump Discovery Application
+# claude
 
 ## Business Requirements Document (BRD) and Development Requirements
 

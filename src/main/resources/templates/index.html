@@ -6,7 +6,7 @@
     <title>Nearest Petrol Pump</title>
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous"/>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Lora:wght@700&display=swap" rel="stylesheet"/>
     <link rel="stylesheet" th:href="@{/css/style.css}"/>
 </head>
 <body class="landing-body">
@@ -98,50 +98,222 @@
 
             <!-- Location card -->
             <div class="location-card">
-                <div class="location-card-info">
-                    <div class="location-icon-wrap">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2d8c7e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/>
-                            <circle cx="12" cy="10" r="3"/>
-                        </svg>
-                    </div>
-                    <div>
-                        <p class="location-card-title">Use your current location</p>
-                        <p class="location-card-sub">We'll find nearby petrol pumps close to you instantly.</p>
-                    </div>
+
+                <!-- Mode toggle -->
+                <div class="mode-toggle" role="tablist" aria-label="Search mode">
+                    <button type="button" class="mode-tab active" id="tabCurrent" role="tab"
+                            aria-selected="true" aria-controls="panelCurrent" data-mode="current">Use Current Location</button>
+                    <button type="button" class="mode-tab" id="tabRoute" role="tab"
+                            aria-selected="false" aria-controls="panelRoute" data-mode="route">Plan Route</button>
                 </div>
 
-                <form th:action="@{/search}" th:object="${searchRequest}" method="post" id="searchForm">
-                    <input type="hidden" id="latInput" th:field="*{latitude}"/>
-                    <input type="hidden" id="lngInput" th:field="*{longitude}"/>
+                <!-- Panel: current location -->
+                <div class="mode-panel" id="panelCurrent" role="tabpanel" aria-labelledby="tabCurrent">
+                    <div class="location-card-info">
+                        <div class="location-icon-wrap">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2d8c7e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/>
+                                <circle cx="12" cy="10" r="3"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <p class="location-card-title">Use your current location</p>
+                            <p class="location-card-sub">We'll find nearby petrol pumps close to you instantly.</p>
+                        </div>
+                    </div>
 
-                    <button type="button" class="btn-locate" id="locateBtn" onclick="requestLocation()">
+                    <form th:action="@{/search}" th:object="${searchRequest}" method="post" id="searchForm">
+                        <input type="hidden" id="latInput" th:field="*{latitude}"/>
+                        <input type="hidden" id="lngInput" th:field="*{longitude}"/>
+
+                        <button type="button" class="btn-locate" id="locateBtn" onclick="requestLocation()">
+                            <span class="locate-btn-icon">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="12" cy="12" r="3"/>
+                                    <path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
+                                    <path d="M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M4.93 19.07l2.12-2.12M16.95 7.05l2.12-2.12"/>
+                                </svg>
+                            </span>
+                            <span id="locateBtnLabel">Use my current location</span>
+                            <span class="locate-btn-arrow">→</span>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Panel: plan route -->
+                <div class="mode-panel" id="panelRoute" role="tabpanel" aria-labelledby="tabRoute" hidden>
+                    <div class="route-inputs-stack">
+                        <div class="route-input-box autocomplete-wrapper" id="sourceWrapper">
+                            <svg class="route-input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2d8c7e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 5v14M5 12h14"/>
+                            </svg>
+                            <div class="route-input-field">
+                                <label class="route-input-label" for="sourceInput">Source</label>
+                                <input type="text" class="route-input" id="sourceInput" placeholder="Search source" autocomplete="off"/>
+                            </div>
+                            <ul class="ac-dropdown" id="sourceSuggestions"></ul>
+                        </div>
+                        <div class="route-connector" aria-hidden="true"></div>
+                        <div class="route-input-box autocomplete-wrapper" id="destinationWrapper">
+                            <svg class="route-input-icon" width="16" height="16" viewBox="0 0 24 24" fill="#c8973a">
+                                <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z"/>
+                            </svg>
+                            <div class="route-input-field">
+                                <label class="route-input-label" for="destinationInput">Destination</label>
+                                <input type="text" class="route-input" id="destinationInput" placeholder="Search destination" autocomplete="off"/>
+                            </div>
+                            <ul class="ac-dropdown" id="destinationSuggestions"></ul>
+                        </div>
+                    </div>
+
+                    <div id="routeError" class="alert-box alert-error route-error" role="alert" hidden></div>
+
+                    <button type="button" class="btn-locate" id="findFuelBtn">
                         <span class="locate-btn-icon">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                                <circle cx="12" cy="12" r="3"/>
-                                <path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
-                                <path d="M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M4.93 19.07l2.12-2.12M16.95 7.05l2.12-2.12"/>
+                                <rect x="3" y="3" width="13" height="18" rx="2"/>
+                                <path d="M16 8h2a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-2"/>
+                                <line x1="8" y1="10" x2="11" y2="10"/>
                             </svg>
                         </span>
-                        <span id="locateBtnLabel">Use my current location</span>
+                        <span>Find the Fuel Station</span>
                         <span class="locate-btn-arrow">→</span>
                     </button>
-                </form>
-
-                <!-- Spinner shown while detecting -->
-                <div id="locatingSpinner" class="locating-row" style="display:none;">
-                    <div class="spinner"></div>
-                    <span>Detecting your location…</span>
                 </div>
-
-                <p class="privacy-note">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;">
-                        <circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
-                    </svg>
-                    Your location is only used to find nearby pumps.
-                </p>
             </div>
 
+        </div>
+    </div>
+
+    <!-- ====== PROCESSING OVERLAY (shown while the search runs) ====== -->
+    <div class="processing-overlay" id="processingOverlay" role="dialog" aria-modal="true"
+         aria-labelledby="processingTitle" hidden>
+
+        <div class="processing-hero">
+            <div class="landing-header">
+                <div class="landing-logo">
+                    <div class="logo-box">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#c8973a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="3" width="13" height="18" rx="2"/>
+                            <path d="M16 8h2a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-2"/>
+                            <line x1="8" y1="10" x2="11" y2="10"/>
+                        </svg>
+                    </div>
+                    <div class="logo-label">
+                        <span class="logo-line1">NEAREST</span>
+                        <span class="logo-line2">PETROL PUMP</span>
+                    </div>
+                </div>
+            </div>
+
+            <h2 class="processing-headline">
+                <span class="headline-white">Your car is thirsty.</span>
+                <span class="headline-gold">We’re finding its next drink!</span>
+            </h2>
+
+            <!-- Fuel gauge -->
+            <div class="fuel-gauge-wrap" aria-hidden="true">
+                <div class="gauge-ring gauge-ring-outer"></div>
+                <div class="gauge-ring gauge-ring-inner"></div>
+                <svg class="fuel-gauge" viewBox="0 0 300 200">
+                    <defs>
+                        <linearGradient id="gaugeArc" x1="0" y1="0" x2="1" y2="0">
+                            <stop offset="0%"   stop-color="#d9534f"/>
+                            <stop offset="22%"  stop-color="#e0a03a"/>
+                            <stop offset="60%"  stop-color="#c8973a"/>
+                            <stop offset="100%" stop-color="#1d7b6e"/>
+                        </linearGradient>
+                    </defs>
+                    <!-- Bezel + scale -->
+                    <path d="M 18 160 A 132 132 0 0 1 282 160" fill="none" stroke="#e9e1d3" stroke-width="7" stroke-linecap="round" opacity=".85"/>
+                    <path d="M 30 160 A 120 120 0 0 1 270 160" fill="none" stroke="url(#gaugeArc)" stroke-width="5"/>
+                    <!-- Major ticks -->
+                    <g stroke="#e9e1d3" stroke-width="3" stroke-linecap="round">
+                        <line x1="42" y1="160" x2="30" y2="160" stroke="#d9534f"/>
+                        <line x1="73.6" y1="83.6" x2="65.1" y2="75.1"/>
+                        <line x1="150" y1="52" x2="150" y2="40"/>
+                        <line x1="226.4" y1="83.6" x2="234.9" y2="75.1"/>
+                        <line x1="258" y1="160" x2="270" y2="160"/>
+                    </g>
+                    <!-- Minor ticks -->
+                    <g stroke="#e9e1d3" stroke-width="2" stroke-linecap="round" opacity=".7">
+                        <line x1="46.5" y1="117.1" x2="39.1" y2="114"/>
+                        <line x1="107.1" y1="56.5" x2="104.1" y2="49.1"/>
+                        <line x1="192.9" y1="56.5" x2="195.9" y2="49.1"/>
+                        <line x1="253.5" y1="117.1" x2="260.9" y2="114"/>
+                    </g>
+                    <!-- Labels -->
+                    <g class="gauge-label" text-anchor="middle" dominant-baseline="middle">
+                        <text x="58" y="160">E</text>
+                        <text x="85" y="96">1/4</text>
+                        <text x="150" y="70">1/2</text>
+                        <text x="215" y="96">3/4</text>
+                        <text x="242" y="160">F</text>
+                    </g>
+                    <!-- Pump icon -->
+                    <g class="gauge-pump" transform="translate(132 92)">
+                        <rect x="2" y="2" width="20" height="30" rx="3" fill="#e0a03a"/>
+                        <rect x="6" y="6" width="12" height="9" rx="1.5" fill="#fbe3b0"/>
+                        <path d="M22 10h4a3 3 0 0 1 3 3v12a2.5 2.5 0 0 1-5 0v-6h-2" fill="none" stroke="#e0a03a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </g>
+                    <!-- Needle -->
+                    <g class="gauge-needle">
+                        <polygon points="128,160 150,155 248,160 150,165" fill="#e0a03a"/>
+                    </g>
+                    <circle cx="150" cy="160" r="13" fill="#2b3a46" stroke="#4a5a66" stroke-width="2"/>
+                </svg>
+            </div>
+        </div>
+
+        <div class="processing-sheet">
+            <p class="processing-title" id="processingTitle">Finding nearby petrol pumps...</p>
+            <div class="progress-track" role="progressbar" aria-label="Search progress"
+                 aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressTrack">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+
+            <ul class="processing-steps" aria-live="polite">
+                <li class="processing-step" data-step="location">
+                    <span class="step-icon">
+                        <svg class="icon-check" viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        <span class="step-spinner"></span>
+                        <span class="icon-pending icon-pending-circle"></span>
+                    </span>
+                    <span class="step-text">Getting your location</span>
+                </li>
+                <li class="processing-step" data-step="search">
+                    <span class="step-icon">
+                        <svg class="icon-check" viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        <span class="step-spinner"></span>
+                        <span class="icon-pending icon-pending-circle"></span>
+                    </span>
+                    <span class="step-text">Searching for petrol pumps nearby</span>
+                </li>
+                <li class="processing-step" data-step="open">
+                    <span class="step-icon">
+                        <svg class="icon-check" viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        <span class="step-spinner"></span>
+                        <span class="icon-pending icon-pending-circle"></span>
+                    </span>
+                    <span class="step-text">Checking which ones are open...</span>
+                </li>
+                <li class="processing-step" data-step="almost">
+                    <span class="step-icon">
+                        <svg class="icon-check" viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        <span class="step-spinner"></span>
+                        <svg class="icon-pending" viewBox="0 0 24 24" fill="none" stroke="#4b6b62" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z"/>
+                            <path d="M9 4v13.5M15 6.5V20"/>
+                        </svg>
+                    </span>
+                    <span class="step-text">Almost there!</span>
+                </li>
+            </ul>
+
+            <div class="processing-slow" id="processingSlow" hidden>
+                <p>This is taking longer than usual…</p>
+                <button type="button" class="btn-cancel" id="processingCancel">Cancel</button>
+            </div>
         </div>
     </div>
 

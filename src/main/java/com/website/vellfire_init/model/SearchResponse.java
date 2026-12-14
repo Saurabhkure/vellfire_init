@@ -7,6 +7,7 @@ public class SearchResponse {
     private List<StationResult> stations;
     private String errorMessage;
     private boolean partialFailure;
+    private String routePolyline;
 
     public SearchResponse() {}
 
@@ -28,4 +29,7 @@ public class SearchResponse {
     public void setPartialFailure(boolean partialFailure) { this.partialFailure = partialFailure; }
 
     public boolean hasError() { return errorMessage != null && !errorMessage.isBlank(); }
+
+    public String getRoutePolyline() { return routePolyline; }
+    public void setRoutePolyline(String routePolyline) { this.routePolyline = routePolyline; }
 }

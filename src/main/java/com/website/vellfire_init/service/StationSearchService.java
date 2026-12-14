@@ -13,7 +13,7 @@ import java.util.List;
 
 /**
  * Orchestrates the full petrol pump discovery flow:
- * Google Places → normalize → routing destination selection → Ola Matrix → side analysis → rank
+ * Google Places → normalize → dataset enrichment → routing destination selection → Ola Matrix → side analysis → rank
  */
 @Service
 public class StationSearchService {
@@ -24,15 +24,18 @@ public class StationSearchService {
     private final OlaMapsClient olaMapsClient;
     private final SideAnalysisService sideAnalysisService;
     private final GooglePlacesStorageService googlePlacesStorageService;
+    private final OutletEnrichmentService outletEnrichmentService;
 
     public StationSearchService(GooglePlacesClient googlePlacesClient,
                                 OlaMapsClient olaMapsClient,
                                 SideAnalysisService sideAnalysisService,
-                                GooglePlacesStorageService googlePlacesStorageService) {
+                                GooglePlacesStorageService googlePlacesStorageService,
+                                OutletEnrichmentService outletEnrichmentService) {
         this.googlePlacesClient = googlePlacesClient;
         this.olaMapsClient = olaMapsClient;
         this.sideAnalysisService = sideAnalysisService;
         this.googlePlacesStorageService = googlePlacesStorageService;
+        this.outletEnrichmentService = outletEnrichmentService;
     }
 
     public SearchResponse search(double originLat, double originLng) {
@@ -77,6 +80,9 @@ public class StationSearchService {
         if (stations.isEmpty()) {
             return new SearchResponse("No operational petrol pumps found in the area.");
         }
+
+        // Step 3b: Fuel types, amenities and brand from the fuel outlet dataset
+        outletEnrichmentService.enrich(stations);
 
         // Step 4: Select routing destination (navigation point or place location fallback)
         List<StationResult> routableStations = new ArrayList<>();

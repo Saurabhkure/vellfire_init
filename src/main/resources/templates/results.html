@@ -9,10 +9,14 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
     <link rel="stylesheet" th:href="@{/css/style.css}"/>
 </head>
-<body class="results-body">
+<body class="results-body"
+      th:with="hasStations=${!response.hasError() and response.stations != null and !response.stations.isEmpty()},
+               stationCount=${response.stations != null ? response.stations.size() : 0},
+               isRoute=${searchMode == 'route'}"
+      th:classappend="${hasStations} ? 'has-sheet'">
 
     <!-- ====== RESULTS HEADER ====== -->
-    <header class="results-header">
+    <header class="results-header" id="resultsHeader">
         <div class="results-header-inner">
             <a href="/" class="back-btn" title="Back">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -22,20 +26,30 @@
             <div class="results-header-title">
                 <span class="results-title-text">Nearest Petrol Pump</span>
                 <span class="results-location-text">
-                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;">
-                        <path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
-                    </svg>
-                    Nearby
+                    <span class="dot dot-green"></span>
+                    <th:block th:unless="${isRoute}">
+                        <span id="headerLocality">Your location</span>
+                        <span class="header-sep" th:if="${hasStations}">•</span>
+                        <span th:if="${hasStations}" th:text="${stationCount} + ' station' + (${stationCount} == 1 ? '' : 's') + ' nearby'">3 stations nearby</span>
+                    </th:block>
+                    <th:block th:if="${isRoute}">
+                        <span th:if="${hasStations}" th:text="${stationCount} + ' station' + (${stationCount} == 1 ? '' : 's') + ' on your route'">3 stations on your route</span>
+                        <span th:unless="${hasStations}">Along your route</span>
+                    </th:block>
                 </span>
             </div>
-            <div class="results-header-logo">
-                <div class="logo-box logo-box-sm">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#c8973a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <rect x="3" y="3" width="13" height="18" rx="2"/>
-                        <path d="M16 8h2a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-2"/>
-                    </svg>
-                </div>
-            </div>
+            <label class="header-sort" th:if="${hasStations}">
+                <span class="visually-hidden">Sort stations</span>
+                <svg class="header-sort-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                    <line x1="4" y1="7" x2="20" y2="7"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="10" y1="17" x2="14" y2="17"/>
+                </svg>
+                <select id="sortSelect" class="sort-select">
+                    <option value="nearest">Nearest</option>
+                    <option value="open">Currently Open</option>
+                    <option value="rating">Highest Rated</option>
+                    <option value="fastest">Fastest</option>
+                </select>
+            </label>
         </div>
     </header>
 
@@ -49,204 +63,225 @@
             <a href="/" class="btn-back-home">Try again</a>
         </div>
 
-        <!-- Results -->
-        <div th:unless="${response.hasError()}">
+        <!-- Empty state -->
+        <div class="empty-state" th:if="${!response.hasError() and !hasStations}">
+            <div class="empty-icon">🔍</div>
+            <h3>No stations found</h3>
+            <p>No operational petrol pumps were found nearby. Try from a different location.</p>
+            <a href="/" class="btn-back-home">Search again</a>
+        </div>
 
-            <!-- Stats bar -->
-            <div class="stats-bar">
-                <span class="stats-count">
-                    <span id="visibleCount" th:text="${response.stations != null ? response.stations.size() : 0}">0</span>
-                    station<span th:if="${response.stations != null and response.stations.size() != 1}">s</span>
-                    within 15 km
-                </span>
-                <div class="sort-control">
-                    <span class="sort-label">Sort:</span>
-                    <div class="sort-dropdown-wrap">
-                        <select id="sortSelect" class="sort-select" onchange="sortStations(this.value)">
-                            <option value="nearest">Nearest</option>
-                            <option value="open">Currently Open</option>
-                            <option value="rating">Highest Rated</option>
-                            <option value="fastest">Fastest</option>
-                        </select>
-                    </div>
+        <div class="results-layout" th:if="${hasStations}">
+
+            <!-- Map -->
+            <div class="map-pane">
+                <div id="overviewMap" class="overview-map" aria-label="Map showing all stations" role="region"></div>
+                <div class="fastest-badge" id="fastestBadge" hidden>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>
+                    <span id="fastestBadgeText">Fastest Route</span>
                 </div>
             </div>
 
-            <!-- Partial failure notice -->
-            <div class="partial-notice" th:if="${response.partialFailure}">
-                ⚠️ Distance data could not be loaded for some stations.
-            </div>
+            <!-- Station list (bottom sheet on mobile) -->
+            <section class="results-sheet" id="resultsSheet" aria-labelledby="sheetTitle">
+                <div class="sheet-header" id="sheetHandle">
+                    <button type="button" class="sheet-grip" id="sheetGrip" aria-label="Expand or collapse station list"></button>
+                    <h2 class="sheet-title" id="sheetTitle">
+                        <span id="visibleCount" th:text="${stationCount}">3</span>
+                        <span th:text="(${stationCount} == 1 ? 'Pump' : 'Pumps') + (${isRoute} ? ' Along Your Route' : ' Nearby')">Pumps Nearby</span>
+                    </h2>
+                </div>
 
-            <!-- Empty state -->
-            <div class="empty-state" th:if="${response.stations == null or response.stations.isEmpty()}">
-                <div class="empty-icon">🔍</div>
-                <h3>No stations found</h3>
-                <p>No operational petrol pumps were found nearby. Try from a different location.</p>
-                <a href="/" class="btn-back-home">Search again</a>
-            </div>
+                <div class="sheet-scroll" id="sheetScroll">
 
-            <!-- Station cards -->
-            <div class="station-list" id="stationList" th:unless="${response.stations == null or response.stations.isEmpty()}">
-
-                <div class="station-card"
-                     th:each="station : ${response.stations}"
-                     th:attr="data-distance=${station.drivingDistanceMeters != null ? station.drivingDistanceMeters : 999999999},
-                              data-duration=${station.estimatedDurationSeconds != null ? station.estimatedDurationSeconds : 999999999},
-                              data-rating=${station.googleRating != null ? station.googleRating : 0},
-                              data-open=${station.openStatus == 'Open' ? 1 : 0}">
-
-                    <!-- Card top row: avatar + name + distance -->
-                    <div class="card-top">
-                        <div class="brand-avatar" th:with="initials=${station.name != null and station.name.length() > 1 ? station.name.substring(0,2).toUpperCase() : '??'}">
-                            <span th:text="${initials}">IN</span>
-                        </div>
-                        <div class="card-name-block">
-                            <h3 class="card-station-name" th:text="${station.name}">Station Name</h3>
-                            <div class="card-rating-row" th:if="${station.googleRating != null}">
-                                <span class="star-icon">★</span>
-                                <span class="rating-number" th:text="${station.googleRating}">4.7</span>
-                                <span class="rating-count" th:if="${station.googleRatingCount != null}"
-                                      th:text="'(' + ${station.googleRatingCount} + ')'"></span>
-                                <span class="rating-label">Google rating</span>
-                            </div>
-                            <div class="card-rating-row" th:unless="${station.googleRating != null}">
-                                <span class="rating-label rating-na">No rating available</span>
-                            </div>
-                        </div>
-                        <div class="card-distance-badge">
-                            <span th:text="${station.formattedDistance}">— km</span>
-                        </div>
+                    <!-- Partial failure notice -->
+                    <div class="partial-notice" th:if="${response.partialFailure}">
+                        ⚠️ Distance data could not be loaded for some stations.
                     </div>
 
-                    <!-- Info grid: distance details + washroom -->
-                    <div class="card-info-grid">
+                    <div class="station-list" id="stationList">
 
-                        <!-- Driving info block -->
-                        <div class="info-block">
-                            <div class="info-block-header">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2d8c7e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                    <rect x="3" y="3" width="13" height="18" rx="2"/>
-                                    <path d="M16 8h2a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-2"/>
-                                </svg>
-                                <span class="info-label">DRIVING DISTANCE</span>
-                            </div>
-                            <div th:if="${station.routingSuccessful}">
-                                <p class="info-value" th:text="${station.formattedDistance}">— km</p>
-                                <p class="info-sub" th:text="${station.formattedDuration}">— min</p>
-                                <!-- Approach side (tentative) -->
-                                <div class="side-badge"
-                                     th:if="${station.sideEstimate != null and station.sideEstimate.name() != 'UNKNOWN'}">
-                                    <span th:text="${station.sideDisplayLabel}">Likely on your left</span>
-                                    <span class="side-tentative">(tentative)</span>
+                        <div class="station-card"
+                             th:each="station,iter : ${response.stations}"
+                             th:with="brand=${station.brand}"
+                             th:attr="data-distance=${station.drivingDistanceMeters != null ? station.drivingDistanceMeters : 999999999},
+                                      data-duration=${station.estimatedDurationSeconds != null ? station.estimatedDurationSeconds : 999999999},
+                                      data-rating=${station.googleRating != null ? station.googleRating : 0},
+                                      data-open=${station.openStatus == 'Open' ? 1 : 0},
+                                      data-index=${iter.index},
+                                      data-lat=${station.placeLatitude},
+                                      data-lng=${station.placeLongitude},
+                                      data-place-id=${station.placeId},
+                                      data-polyline=${station.routePolyline}">
+
+                            <!-- Card top row: brand badge + name + status -->
+                            <div class="card-top">
+                                <div class="brand-badge" th:classappend="'brand-badge--' + ${brand.cssModifier}">
+                                    <span th:if="${brand.shortLabel != null}" th:text="${brand.shortLabel}">IOC</span>
+                                    <span th:if="${brand.shortLabel == null}"
+                                          th:text="${station.name != null and station.name.length() > 1 ? station.name.substring(0,2).toUpperCase() : '??'}">IN</span>
                                 </div>
+                                <div class="card-name-block">
+                                    <h3 class="card-station-name" th:text="${station.name}">Station Name</h3>
+                                    <div class="card-meta-row">
+                                        <span class="card-company card-company-full" th:if="${brand.companyName != null}" th:text="${brand.companyName}">Indian Oil Corporation Ltd.</span>
+                                        <span class="card-company card-company-short" th:if="${brand.shortLabel != null}" th:text="${brand.shortLabel}">IOC</span>
+                                        <span class="meta-sep" th:if="${brand.companyName != null}">•</span>
+                                        <span class="card-company">Petrol Pump</span>
+                                        <span class="card-rating" th:if="${station.googleRating != null}">
+                                            <span class="star-icon">★</span>
+                                            <span class="rating-number" th:text="${station.googleRating}">4.7</span>
+                                            <span class="rating-count" th:if="${station.googleRatingCount != null}"
+                                                  th:text="'(' + ${station.googleRatingCount} + ')'"></span>
+                                        </span>
+                                    </div>
+                                </div>
+                                <span class="status-pill status-open"   th:if="${station.openStatus == 'Open'}"><span class="dot dot-green"></span>Open</span>
+                                <span class="status-pill status-closed" th:if="${station.openStatus == 'Closed'}"><span class="dot dot-red"></span>Closed</span>
                             </div>
-                            <div th:unless="${station.routingSuccessful}">
-                                <p class="info-value info-na">Not available</p>
-                            </div>
-                        </div>
 
-                        <!-- Washroom block -->
-                        <div class="info-block">
-                            <div class="info-block-header">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2d8c7e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                    <path d="M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4"/>
-                                    <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
-                                    <line x1="12" y1="3" x2="12" y2="21"/>
-                                </svg>
-                                <span class="info-label">WASHROOM</span>
-                            </div>
-                            <p class="info-value washroom-title">Washroom</p>
-                            <div class="washroom-status">
-                                <!-- Available -->
-                                <span class="washroom-available"
-                                      th:if="${station.washroomAvailability != null and station.washroomAvailability.name() == 'AVAILABLE'}">
-                                    <span class="dot dot-green"></span> Available
-                                </span>
-                                <!-- Unavailable -->
-                                <span class="washroom-unavailable"
-                                      th:if="${station.washroomAvailability != null and station.washroomAvailability.name() == 'UNAVAILABLE'}">
-                                    <span class="dot dot-red"></span>
-                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                                    Not Available
-                                </span>
-                                <!-- Unknown -->
-                                <span class="washroom-unknown"
-                                      th:if="${station.washroomAvailability == null or station.washroomAvailability.name() == 'UNKNOWN'}">
-                                    Unknown
-                                </span>
-                            </div>
-                        </div>
+                            <!-- Info grid: distance + washroom & amenities -->
+                            <div class="card-info-grid">
 
+                                <div class="info-block">
+                                    <div class="info-block-header">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2d8c7e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <rect x="3" y="3" width="13" height="18" rx="2"/>
+                                            <path d="M16 8h2a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-2"/>
+                                        </svg>
+                                        <span class="info-label">DRIVING DISTANCE</span>
+                                    </div>
+                                    <div th:if="${station.routingSuccessful}">
+                                        <p class="info-value" th:text="${station.formattedDistance}">— km</p>
+                                        <p class="info-sub" th:text="${station.formattedDuration}">— min</p>
+                                        <!-- Approach side (tentative) -->
+                                        <div class="side-badge"
+                                             th:if="${station.sideEstimate != null and station.sideEstimate.name() != 'UNKNOWN'}">
+                                            <span th:text="${station.sideDisplayLabel}">Likely on your left</span>
+                                            <span class="side-tentative">(tentative)</span>
+                                        </div>
+                                    </div>
+                                    <div th:unless="${station.routingSuccessful}">
+                                        <p class="info-value info-na">Not available</p>
+                                    </div>
+                                </div>
+
+                                <div class="info-block">
+                                    <div class="info-block-header">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2d8c7e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4"/>
+                                            <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
+                                            <line x1="12" y1="3" x2="12" y2="21"/>
+                                        </svg>
+                                        <span class="info-label">AMENITIES</span>
+                                    </div>
+                                    <p class="info-value washroom-title"
+                                       th:if="${!station.displayAmenities.isEmpty()}"
+                                       th:title="${#strings.listJoin(station.displayAmenities, ', ')}">
+                                        <span th:text="${#strings.listJoin(station.amenityPreview, ', ')}">Washroom, Drinking Water, Free Air</span>
+                                        <span class="more-count" th:if="${station.moreAmenitiesCount > 0}"
+                                              th:text="'+' + ${station.moreAmenitiesCount} + ' more'">+2 more</span>
+                                    </p>
+                                    <p class="info-value info-na" th:if="${station.displayAmenities.isEmpty()}">Not available</p>
+                                    <div class="washroom-status">
+                                        <span class="washroom-available"
+                                              th:if="${station.washroomAvailability != null and station.washroomAvailability.name() == 'AVAILABLE'}">
+                                            <span class="dot dot-green"></span> Available
+                                        </span>
+                                        <span class="washroom-unavailable"
+                                              th:if="${station.washroomAvailability != null and station.washroomAvailability.name() == 'UNAVAILABLE'}">
+                                            <span class="dot dot-red"></span> Not Available
+                                        </span>
+                                        <span class="washroom-unknown"
+                                              th:if="${station.washroomAvailability == null or station.washroomAvailability.name() == 'UNKNOWN'}">
+                                            Unknown
+                                        </span>
+                                    </div>
+                                </div>
+
+                            </div>
+
+                            <!-- Fuel types -->
+                            <ul class="fuel-chips" aria-label="Fuel types"
+                                th:if="${!station.displayFuelTypes.isEmpty()}"
+                                th:title="${#strings.listJoin(station.displayFuelTypes, ', ')}">
+                                <li class="fuel-chip" th:each="fuel : ${station.fuelTypePreview}"
+                                    th:with="fuelKey=${#strings.toLowerCase(fuel)},
+                                             isGreen=${fuelKey == 'cng' or #strings.startsWith(fuelKey, 'e2') or #strings.startsWith(fuelKey, 'e1')}">
+                                    <!-- CNG: leaf -->
+                                    <svg th:if="${fuelKey == 'cng'}" width="16" height="16" viewBox="0 0 24 24" fill="#22a55a" aria-hidden="true">
+                                        <path d="M20 4C11 4 5 8.5 5 15c0 1.4.3 2.6.8 3.6L4 20.4 5.4 22l2-2c1.1.6 2.4 1 3.9 1C17 21 20 14 20 4z"/>
+                                    </svg>
+                                    <!-- Ethanol blends (E10/E20): sprout -->
+                                    <svg th:if="${isGreen and fuelKey != 'cng'}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#22a55a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M12 21V11"/><path d="M12 13c0-4 3-7 8-7 0 4-3 7-8 7z" fill="#22a55a"/><path d="M12 15c0-3-2.5-5.5-7-5.5 0 3 2.5 5.5 7 5.5z" fill="#22a55a"/>
+                                    </svg>
+                                    <!-- Everything else: pump -->
+                                    <svg th:unless="${isGreen}" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"
+                                         th:attr="fill=${fuelKey == 'petrol'} ? '#1d7b6e' : '#4a5a66'">
+                                        <path d="M5 3h9a1 1 0 0 1 1 1v16h1v2H3v-2h1V4a1 1 0 0 1 1-1zm1 2v5h7V5H6zm11.3 1.3l1.4-1.4 2.6 2.6A2 2 0 0 1 22 9v8.5a2.5 2.5 0 0 1-5 0V14h-1v-2h1a2 2 0 0 1 2 2v3.5a.5.5 0 0 0 1 0V10h-1a2 2 0 0 1-2-2V7l-.7-.7z"/>
+                                    </svg>
+                                    <span th:text="${fuel}">Petrol</span>
+                                </li>
+                                <li class="fuel-chip fuel-chip--more" th:if="${station.moreFuelTypesCount > 0}"
+                                    th:text="'+' + ${station.moreFuelTypesCount}">+2</li>
+                            </ul>
+                            <p class="fuel-chips fuel-chips--empty" th:if="${station.displayFuelTypes.isEmpty()}">
+                                This pump keeps its secrets
+                            </p>
+
+                            <!-- Action buttons -->
+                            <div class="card-actions">
+                                <a th:href="@{/feedback(
+                                        placeId=${station.placeId},
+                                        stationName=${station.name},
+                                        stationDistance=${station.formattedDistance},
+                                        stationAddress=${station.address},
+                                        googleRating=${station.googleRating},
+                                        googleRatingCount=${station.googleRatingCount})}"
+                                   class="btn-details">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/><circle cx="12" cy="7.5" r=".6" fill="currentColor"/>
+                                    </svg>
+                                    View Details
+                                </a>
+                                <a th:if="${station.mapsUrl != null}"
+                                   th:href="${station.mapsUrl}"
+                                   target="_blank" rel="noopener noreferrer"
+                                   class="btn-maps">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
+                                    </svg>
+                                    Open in Google Maps
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M7 17L17 7M9 7h8v8"/>
+                                    </svg>
+                                </a>
+                            </div>
+
+                        </div>
                     </div>
 
-                    <!-- Open status strip -->
-                    <div class="open-strip open-strip-open"   th:if="${station.openStatus == 'Open'}">🟢 Open now</div>
-                    <div class="open-strip open-strip-closed" th:if="${station.openStatus == 'Closed'}">🔴 Closed</div>
-
-                    <!-- Action buttons -->
-                    <div class="card-actions">
-                        <a th:href="@{/feedback(
-                                placeId=${station.placeId},
-                                stationName=${station.name},
-                                stationDistance=${station.formattedDistance},
-                                stationAddress=${station.address},
-                                googleRating=${station.googleRating},
-                                googleRatingCount=${station.googleRatingCount})}"
-                           class="btn-feedback">
-                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-                            </svg>
-                            Give Feedback
-                        </a>
-                        <a th:if="${station.mapsUrl != null}"
-                           th:href="${station.mapsUrl}"
-                           target="_blank" rel="noopener noreferrer"
-                           class="btn-maps">
-                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
-                            </svg>
-                            Open in Google Maps
-                        </a>
-                    </div>
-
+                    <p class="data-attribution">
+                        Fuel types &amp; amenities: India Fuel Outlets dataset, CC BY 4.0
+                    </p>
                 </div>
-            </div>
+            </section>
         </div>
 
     </main>
 
-<script>
-function sortStations(mode) {
-    var list = document.getElementById('stationList');
-    if (!list) return;
-    var cards = Array.from(list.querySelectorAll('.station-card'));
-
-    if (mode === 'open') {
-        var visibleCount = 0;
-        cards.forEach(function(card) {
-            if (card.dataset.open === '1') {
-                card.style.display = '';
-                visibleCount++;
-            } else {
-                card.style.display = 'none';
-            }
-        });
-        document.getElementById('visibleCount').textContent = visibleCount;
-        return;
-    }
-
-    cards.forEach(function(card) { card.style.display = ''; });
-    document.getElementById('visibleCount').textContent = cards.length;
-
-    cards.sort(function(a, b) {
-        if (mode === 'nearest') return parseInt(a.dataset.distance) - parseInt(b.dataset.distance);
-        if (mode === 'fastest') return parseInt(a.dataset.duration)  - parseInt(b.dataset.duration);
-        if (mode === 'rating')  return parseFloat(b.dataset.rating)  - parseFloat(a.dataset.rating);
-        return 0;
-    });
-
-    cards.forEach(function(card) { list.appendChild(card); });
-}
+<!-- Inject server-side data for maps JS -->
+<script th:inline="javascript">
+    window.MAPS_API_KEY    = /*[[${mapsApiKey}]]*/ '';
+    window.USER_LAT        = /*[[${latitude}]]*/ null;
+    window.USER_LNG        = /*[[${longitude}]]*/ null;
+    window.DEST_LAT        = /*[[${destLatitude}]]*/ null;
+    window.DEST_LNG        = /*[[${destLongitude}]]*/ null;
+    window.ROUTE_POLYLINE  = /*[[${routePolyline}]]*/ null;
+    window.SEARCH_MODE     = /*[[${searchMode}]]*/ null;
 </script>
+<script src="/js/results-page.js"></script>
+<script src="/js/results-map.js"></script>
 </body>
 </html>
