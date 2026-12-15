@@ -133,9 +133,8 @@ public class StationSearchService {
 
         // Step 7: Set Maps URL (Google Maps place page using place ID)
         for (StationResult station : stations) {
-            if (station.getPlaceId() != null) {
-                station.setMapsUrl("https://www.google.com/maps/place/?q=place_id:" + station.getPlaceId());
-            }
+            station.setMapsUrl(GoogleMapsLinks.placeUrl(
+                    station.getPlaceId(), station.getPlaceLatitude(), station.getPlaceLongitude()));
         }
 
         // Step 8: Rank by driving distance ascending; stations without routing go to the end

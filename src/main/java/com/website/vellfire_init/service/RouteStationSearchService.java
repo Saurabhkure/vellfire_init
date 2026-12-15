@@ -137,7 +137,7 @@ public class RouteStationSearchService {
             s.setPlaceLongitude(p.location.longitude);
             s.setGoogleRating(p.rating);
             s.setGoogleRatingCount(p.userRatingCount);
-            s.setMapsUrl("https://www.google.com/maps/place/?q=place_id:" + p.id);
+            s.setMapsUrl(GoogleMapsLinks.placeUrl(p.id, p.location.latitude, p.location.longitude));
 
             // Open status
             OpeningHours hours = p.currentOpeningHours != null

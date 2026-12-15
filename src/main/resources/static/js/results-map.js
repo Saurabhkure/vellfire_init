@@ -227,7 +227,11 @@ async function initOverviewMap() {
             var washroomColor = washroomText.toLowerCase().indexOf('available') >= 0 &&
                                 washroomText.toLowerCase().indexOf('not') < 0 ? '#22c55e' : '#9aabb8';
 
-            var mapsUrl = 'https://www.google.com/maps/place/?q=place_id:' + card.dataset.placeId;
+            // Reuse the card's server-built link (documented Maps URLs format — works in the iOS/Android apps).
+            var mapsBtn = card.querySelector('.btn-maps');
+            var mapsUrl = mapsBtn ? mapsBtn.href :
+                'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(lat + ',' + lng) +
+                '&query_place_id=' + encodeURIComponent(card.dataset.placeId);
 
             var popupContent = document.createElement('div');
             popupContent.style.cssText = 'font-family:Inter,sans-serif;min-width:200px;max-width:260px;line-height:1.5;';
@@ -238,7 +242,7 @@ async function initOverviewMap() {
                 '</div>' +
                 (driveText ? '<div style="font-size:.8rem;color:#5a6e7f;margin-bottom:.3rem;">🚗 ' + driveText + '</div>' : '') +
                 (washroomText ? '<div style="font-size:.8rem;color:' + washroomColor + ';margin-bottom:.5rem;">🚻 ' + escHtml(washroomText) + '</div>' : '') +
-                '<a href="' + mapsUrl + '" target="_blank" rel="noopener" ' +
+                '<a href="' + escHtml(mapsUrl) + '" target="_blank" rel="noopener" ' +
                 'style="font-size:.78rem;font-weight:600;color:#1d7b6e;text-decoration:none;">↗ Open in Google Maps</a>';
 
             stationMarker.addListener('click', (function(idx, c, content) {
