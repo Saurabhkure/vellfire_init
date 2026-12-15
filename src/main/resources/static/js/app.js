@@ -49,6 +49,62 @@ function acCloseAll() {
     document.querySelectorAll('.ac-dropdown').forEach(function(el) {
         el.classList.remove('open');
         el.innerHTML = '';
+        el.style.maxHeight = '';
+    });
+}
+
+/* ── Keep the suggestion list on screen ──────────────────────────────────
+   The route fields sit low on the page (and the phone keyboard covers the
+   bottom half), so an open list is often cut off. When it doesn't fit, scroll
+   the field to the top of the visible area — adding temporary room below the
+   card if the page is too short to scroll that far — and size the list to the
+   space that's actually visible. */
+var AC_MAX_HEIGHT = 320;   // ≈ 5–6 suggestions
+var AC_MIN_HEIGHT = 140;
+var AC_TOP_GAP    = 16;    // space between the top of the screen and the field
+
+/** Visible area in page-viewport coordinates; excludes the on-screen keyboard where supported. */
+function acVisibleArea() {
+    var vv = window.visualViewport;
+    return vv ? { top: vv.offsetTop, bottom: vv.offsetTop + vv.height }
+              : { top: 0, bottom: window.innerHeight };
+}
+
+function acMakeRoom(inputEl, dropdownEl) {
+    var wrapper = inputEl.closest('.autocomplete-wrapper') || inputEl;
+    var area    = acVisibleArea();
+    var rect    = wrapper.getBoundingClientRect();
+    var wanted  = Math.min(AC_MAX_HEIGHT, dropdownEl.scrollHeight);
+
+    var fieldTop = rect.top;
+    var shortBy  = wanted + 12 - (area.bottom - rect.bottom);
+    if (shortBy > 0) {
+        // Scroll only as far as the list needs, but never push the field above the top gap.
+        var delta = Math.min(shortBy, rect.top - area.top - AC_TOP_GAP);
+        if (delta > 0) {
+            document.body.classList.add('ac-room');   // lets the page scroll even near its end
+            window.scrollTo({ top: window.scrollY + delta, behavior: 'smooth' });
+            fieldTop = rect.top - delta;
+        }
+    }
+    var available = area.bottom - (fieldTop + rect.height) - 12;
+    dropdownEl.style.maxHeight = Math.max(AC_MIN_HEIGHT, Math.min(AC_MAX_HEIGHT, available)) + 'px';
+}
+
+/** Removes the temporary room once the user is done with the suggestions. */
+function acReleaseRoom() {
+    document.body.classList.remove('ac-room');
+}
+
+// Phone keyboard opening/closing changes the visible height — refit any open list.
+if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', function() {
+        var open = document.querySelector('.ac-dropdown.open');
+        if (!open) return;
+        var wrapper = open.closest('.autocomplete-wrapper');
+        var rect = wrapper.getBoundingClientRect();
+        var available = acVisibleArea().bottom - rect.bottom - 12;
+        open.style.maxHeight = Math.max(AC_MIN_HEIGHT, Math.min(AC_MAX_HEIGHT, available)) + 'px';
     });
 }
 
@@ -73,10 +129,12 @@ function acRender(features, inputEl, dropdownEl, field) {
             uiLog('[' + field + '] SELECTED: ' + label, 'select');
             uiLog('[' + field + '] lat=' + lat + '  lon=' + lon, 'select');
             acCloseAll();
+            acReleaseRoom();
         });
         dropdownEl.appendChild(li);
     });
     dropdownEl.classList.add('open');
+    acMakeRoom(inputEl, dropdownEl);
 }
 
 function acFetch(query, inputEl, dropdownEl, field, controller) {
@@ -130,12 +188,12 @@ function acSetup(inputId, dropdownId, field) {
         }, 350);
     });
     inputEl.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape') acCloseAll();
+        if (e.key === 'Escape') { acCloseAll(); acReleaseRoom(); }
     });
 }
 
 document.addEventListener('click', function(e) {
-    if (!e.target.closest('.autocomplete-wrapper')) acCloseAll();
+    if (!e.target.closest('.autocomplete-wrapper')) { acCloseAll(); acReleaseRoom(); }
 });
 
 window.getRouteSelection = function() { return acSelected; };
@@ -205,6 +263,7 @@ function setMode(mode) {
         if (panel) panel.hidden = !isActive;
     });
     acCloseAll();
+    acReleaseRoom();
     if (mode === 'route') autoFillSourceWithCurrentLocation();
 }
 

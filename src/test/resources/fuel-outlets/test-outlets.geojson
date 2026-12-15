@@ -1,0 +1,36 @@
+{
+  "type": "FeatureCollection",
+  "name": "synthetic test outlets",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [73.9000, 18.5000] },
+      "properties": {
+        "source": "iocl", "source_id": "T-IOCL-1", "brand": "Indian Oil", "is_coco": true,
+        "operator": "Test Operator",
+        "fuels": ["diesel", "petrol", "cng"], "fuel_brands": ["xp95"],
+        "amenities": ["toilet", "free_air"]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [73.9100, 18.4999] },
+      "properties": { "source": "hpcl", "source_id": "T-HPCL-1", "brand": "HP", "fuels": ["petrol"] }
+    },
+    {
+      "type": "Feature",
+      "geometry": null,
+      "properties": { "source": "bpcl", "source_id": "T-NO-GEOMETRY" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "LineString", "coordinates": [[73.9, 18.5], [73.91, 18.51]] },
+      "properties": { "source": "bpcl", "source_id": "T-LINE" }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [200.0, 18.5] },
+      "properties": { "source": "jio", "source_id": "T-OUT-OF-RANGE" }
+    }
+  ]
+}

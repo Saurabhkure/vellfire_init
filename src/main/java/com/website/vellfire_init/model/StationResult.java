@@ -1,6 +1,9 @@
 package com.website.vellfire_init.model;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Normalized station result returned to the frontend.
@@ -10,7 +13,7 @@ import java.util.List;
 public class StationResult {
 
     // ---- Card preview limits ----
-    static final int AMENITY_PREVIEW_LIMIT   = 3;
+    static final int AMENITY_PREVIEW_LIMIT   = 2;
     static final int FUEL_TYPE_PREVIEW_LIMIT = 4;
 
     // ---- Identity ----
@@ -181,9 +184,26 @@ public class StationResult {
         return outletMatchConfidence != null;
     }
 
-    /** Amenities from an approved source, or an empty list when none are known (never sample values). */
+    /**
+     * Amenities from approved sources, or an empty list when none are known (never sample values).
+     * Combines the fuel outlet dataset's amenities with Google's restroom flag: when Google reports
+     * a washroom and the dataset doesn't already list one, "Washroom" is added first.
+     */
     public List<String> getDisplayAmenities() {
-        return amenities != null ? amenities : List.of();
+        List<String> merged = amenities != null ? new ArrayList<>(amenities) : new ArrayList<>();
+        if (washroomAvailability == WashroomAvailability.AVAILABLE
+                && merged.stream().noneMatch(StationResult::isWashroomAmenity)) {
+            merged.add(0, WASHROOM_AMENITY);
+        }
+        return Collections.unmodifiableList(merged);
+    }
+
+    static final String WASHROOM_AMENITY = "Washroom";
+
+    private static boolean isWashroomAmenity(String amenity) {
+        if (amenity == null) return false;
+        String a = amenity.toLowerCase(Locale.ROOT);
+        return a.contains("washroom") || a.contains("toilet") || a.contains("restroom");
     }
 
     /** First few amenities for the card; the rest are summarised by {@link #getMoreAmenitiesCount()}. */
@@ -194,6 +214,12 @@ public class StationResult {
 
     public int getMoreAmenitiesCount() {
         return Math.max(0, getDisplayAmenities().size() - AMENITY_PREVIEW_LIMIT);
+    }
+
+    /** Amenities after the preview — shown when the user taps "+N more" on the card. */
+    public List<String> getMoreAmenities() {
+        List<String> all = getDisplayAmenities();
+        return all.subList(Math.min(all.size(), AMENITY_PREVIEW_LIMIT), all.size());
     }
 
     /** Fuel types from an approved source, or an empty list when none are known (never sample values). */

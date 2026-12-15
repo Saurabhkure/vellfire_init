@@ -5,10 +5,10 @@ import com.website.vellfire_init.dto.ola.OlaMatrixResponse;
 import com.website.vellfire_init.model.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -25,6 +25,10 @@ public class StationSearchService {
     private final SideAnalysisService sideAnalysisService;
     private final GooglePlacesStorageService googlePlacesStorageService;
     private final OutletEnrichmentService outletEnrichmentService;
+
+    /** Destinations per Ola Distance Matrix request. */
+    @Value("${app.ola.maps.matrix-batch-size:10}")
+    private int matrixBatchSize = 10;
 
     public StationSearchService(GooglePlacesClient googlePlacesClient,
                                 OlaMapsClient olaMapsClient,
@@ -95,32 +99,14 @@ public class StationSearchService {
             }
         }
 
-        // Step 5: Ola Maps Distance Matrix
+        // Step 5: Ola Maps Distance Matrix — in batches, so one rejected request only
+        // affects that batch's stations rather than every result.
         boolean partialFailure = false;
-        if (!routableStations.isEmpty()) {
-            OlaMatrixResponse matrixResponse = olaMapsClient.getDistanceMatrix(originLat, originLng, routableStations);
-            if (matrixResponse != null && matrixResponse.getRows() != null && !matrixResponse.getRows().isEmpty()) {
-                List<OlaMatrixResponse.Element> elements = matrixResponse.getRows().get(0).getElements();
-                for (int i = 0; i < routableStations.size(); i++) {
-                    StationResult station = routableStations.get(i);
-                    if (elements != null && i < elements.size()) {
-                        OlaMatrixResponse.Element elem = elements.get(i);
-                        applyMatrixElement(station, elem);
-                        if (!"OK".equalsIgnoreCase(elem.getStatus())) {
-                            partialFailure = true;
-                        }
-                    } else {
-                        station.setMatrixStatus("FAILED");
-                        partialFailure = true;
-                    }
-                }
-            } else {
-                // Ola call failed entirely
-                for (StationResult s : routableStations) {
-                    s.setMatrixStatus("FAILED");
-                }
+        int batchSize = Math.max(1, matrixBatchSize);
+        for (int from = 0; from < routableStations.size(); from += batchSize) {
+            List<StationResult> batch = routableStations.subList(from, Math.min(from + batchSize, routableStations.size()));
+            if (!applyMatrixBatch(originLat, originLng, batch)) {
                 partialFailure = true;
-                log.warn("Ola Maps Distance Matrix call returned no usable response");
             }
         }
 
@@ -138,18 +124,7 @@ public class StationSearchService {
         }
 
         // Step 8: Rank by driving distance ascending; stations without routing go to the end
-        List<StationResult> ranked = stations.stream()
-                .sorted(Comparator
-                        .comparing(StationResult::isRoutingSuccessful, Comparator.reverseOrder())
-                        .thenComparing(s -> s.getDrivingDistanceMeters() != null
-                                ? s.getDrivingDistanceMeters() : Long.MAX_VALUE))
-                .toList();
-
-        for (int i = 0; i < ranked.size(); i++) {
-            ranked.get(i).setRank(i + 1);
-        }
-
-        SearchResponse response = new SearchResponse(ranked);
+        SearchResponse response = new SearchResponse(StationRanking.nearestFirst(stations));
         response.setPartialFailure(partialFailure);
         return response;
     }
@@ -225,6 +200,36 @@ public class StationSearchService {
         station.setRoutingLatitude(station.getPlaceLatitude());
         station.setRoutingLongitude(station.getPlaceLongitude());
         station.setRoutingDestinationSource(RoutingDestinationSource.PLACE_LOCATION_FALLBACK);
+    }
+
+    /**
+     * Runs one Ola Distance Matrix request for {@code batch} and applies the results.
+     * Elements come back in the same order as the batch's destinations.
+     *
+     * @return true when every station in the batch got an OK element
+     */
+    private boolean applyMatrixBatch(double originLat, double originLng, List<StationResult> batch) {
+        OlaMatrixResponse matrixResponse = olaMapsClient.getDistanceMatrix(originLat, originLng, batch);
+        if (matrixResponse == null || matrixResponse.getRows() == null || matrixResponse.getRows().isEmpty()) {
+            batch.forEach(s -> s.setMatrixStatus("FAILED"));
+            log.warn("Ola Maps Distance Matrix returned no usable response for a batch of {} stations", batch.size());
+            return false;
+        }
+
+        boolean allOk = true;
+        List<OlaMatrixResponse.Element> elements = matrixResponse.getRows().get(0).getElements();
+        for (int i = 0; i < batch.size(); i++) {
+            StationResult station = batch.get(i);
+            if (elements != null && i < elements.size()) {
+                OlaMatrixResponse.Element elem = elements.get(i);
+                applyMatrixElement(station, elem);
+                if (!"OK".equalsIgnoreCase(elem.getStatus())) allOk = false;
+            } else {
+                station.setMatrixStatus("FAILED");
+                allOk = false;
+            }
+        }
+        return allOk;
     }
 
     private void applyMatrixElement(StationResult station, OlaMatrixResponse.Element elem) {

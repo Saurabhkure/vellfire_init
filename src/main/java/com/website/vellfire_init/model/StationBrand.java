@@ -72,6 +72,14 @@ public enum StationBrand {
     public String getCssModifier() { return cssModifier; }
 
     /**
+     * Web path of the brand logo ({@code static/img/brands/<cssModifier>.png}), or null for
+     * UNKNOWN — the template then falls back to the initials badge.
+     */
+    public String getLogoPath() {
+        return this == UNKNOWN ? null : "/img/brands/" + cssModifier + ".png";
+    }
+
+    /**
      * The fuel outlet dataset {@code source} code for this brand, or null when the dataset
      * does not cover it (Shell, Nayara) or the brand is UNKNOWN.
      */

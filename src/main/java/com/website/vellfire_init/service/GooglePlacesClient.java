@@ -31,7 +31,10 @@ public class GooglePlacesClient {
     @Value("${app.search.radius-meters:15000}")
     private double radiusMeters;
 
-    @Value("${app.search.max-results:6}")
+    /** Nearby Search (New) accepts maxResultCount 1–20 and has no pagination. */
+    static final int GOOGLE_MAX_RESULTS = 20;
+
+    @Value("${app.search.max-results:20}")
     private int maxResults;
 
     public GooglePlacesClient(RestClient restClient) {
@@ -43,7 +46,9 @@ public class GooglePlacesClient {
      * Returns null on any provider error; caller is responsible for handling null.
      */
     public GooglePlacesResponse searchNearby(double latitude, double longitude) {
-        GooglePlacesRequest requestBody = new GooglePlacesRequest(latitude, longitude, radiusMeters, maxResults);
+        // Out-of-range values make Google reject the whole request, so clamp instead.
+        int resultCount = Math.max(1, Math.min(GOOGLE_MAX_RESULTS, maxResults));
+        GooglePlacesRequest requestBody = new GooglePlacesRequest(latitude, longitude, radiusMeters, resultCount);
         try {
             return restClient.post()
                     .uri(nearbySearchUrl)

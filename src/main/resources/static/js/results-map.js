@@ -115,19 +115,23 @@ async function initOverviewMap() {
             overviewMap.controls[G.ControlPosition.RIGHT_CENTER].push(recenterBtn);
         }
 
-        // Full trip route (route mode) — faint, so the fastest segment stands out on top
+        // Full trip route (route mode) — Google Maps style: darker blue casing under a bright blue line
         var tripPath = null;
         if (window.ROUTE_POLYLINE) {
             try {
                 tripPath = G.encoding.decodePath(window.ROUTE_POLYLINE);
                 new G.Polyline({
-                    path: tripPath, map: overviewMap,
-                    strokeColor: '#1d7b6e', strokeWeight: 4, strokeOpacity: 0.35
+                    path: tripPath, map: overviewMap, clickable: false,
+                    strokeColor: ROUTE_CASING_COLOR, strokeWeight: 9, strokeOpacity: 1, zIndex: 1
+                });
+                new G.Polyline({
+                    path: tripPath, map: overviewMap, clickable: false,
+                    strokeColor: ROUTE_COLOR, strokeWeight: 6, strokeOpacity: 1, zIndex: 2
                 });
             } catch (pe) { console.warn('Polyline draw failed:', pe.message); }
         }
 
-        drawFastestRoute(G, cards, tripPath, bounds);
+        var fastestCard = drawFastestRoute(G, cards, tripPath, bounds);
 
         // Source / user marker — car with pulsing halo
         if (window.USER_LAT && window.USER_LNG) {
@@ -150,8 +154,9 @@ async function initOverviewMap() {
         // Destination marker (outside the initial framing — visible when panning/zooming out)
         if (window.DEST_LAT && window.DEST_LNG) {
             var destPos = { lat: parseFloat(window.DEST_LAT), lng: parseFloat(window.DEST_LNG) };
+            // Google Maps style destination: red pin with a dark-red dot
             var destPin = new G.PinElement({
-                glyph: 'B', background: '#c8973a', borderColor: '#a37530', glyphColor: '#ffffff'
+                background: '#EA4335', borderColor: '#B31412', glyphColor: '#B31412', scale: 1.15
             });
             new G.AdvancedMarkerElement({
                 map: overviewMap, position: destPos, content: destPin.element, title: 'Destination'
@@ -175,17 +180,29 @@ async function initOverviewMap() {
             var durEl      = card.querySelector('.info-block .info-sub');
 
             // ── Pin: brand marker + number badge + "Name • 1.4 km (5 min)" chip ──
-            // Only the nearest pumps show their chip by default; others reveal it when selected.
-            var isFeatured = featured.indexOf(i) >= 0;
+            // Only the nearest pumps (and the fastest one) show their chip by default;
+            // others reveal it when selected.
+            var isFastest  = card === fastestCard;
+            var isFeatured = featured.indexOf(i) >= 0 || isFastest;
             var pinWrap = document.createElement('div');
-            pinWrap.className = 'map-pin' + (isFeatured ? '' : ' map-pin--compact');
+            pinWrap.className = 'map-pin' + (isFeatured ? '' : ' map-pin--compact') + (isFastest ? ' map-pin--fastest' : '');
 
             var badgeEl  = card.querySelector('.brand-badge');
             var markerEl = document.createElement('div');
             markerEl.className = 'map-pin-marker ' + (badgeEl ? badgeEl.className : 'brand-badge brand-badge--unknown');
-            var brandEl = document.createElement('span');
-            brandEl.className = 'map-pin-brand';
-            brandEl.textContent = badgeEl ? badgeEl.textContent.trim() : '';
+            // Brand logo when the card has one, otherwise the card's initials text.
+            var logoEl  = badgeEl ? badgeEl.querySelector('img.brand-logo') : null;
+            var brandEl;
+            if (logoEl) {
+                brandEl = document.createElement('img');
+                brandEl.className = 'map-pin-brand map-pin-logo';
+                brandEl.src = logoEl.src;
+                brandEl.alt = '';
+            } else {
+                brandEl = document.createElement('span');
+                brandEl.className = 'map-pin-brand';
+                brandEl.textContent = badgeEl ? badgeEl.textContent.trim() : '';
+            }
             var labelEl = document.createElement('span');
             labelEl.className = 'map-pin-num';
             labelEl.textContent = String(i + 1);
@@ -194,7 +211,8 @@ async function initOverviewMap() {
 
             var chipEl = document.createElement('div');
             chipEl.className = 'map-pin-chip';
-            chipEl.innerHTML = '<strong>' + escHtml(shortName(name)) + '</strong>' +
+            chipEl.innerHTML = (isFastest ? '<span class="map-pin-fastest" title="Fastest">⚡</span>' : '') +
+                '<strong>' + escHtml(shortName(name)) + '</strong>' +
                 (distEl ? ' • ' + escHtml(distEl.textContent.trim()) +
                           (durEl ? ' (' + escHtml(durEl.textContent.trim()) + ')' : '') : '');
             pinWrap.appendChild(markerEl);
@@ -207,7 +225,6 @@ async function initOverviewMap() {
             // ── Build popup content ──
             var open       = card.dataset.open;
             var rating     = parseFloat(card.dataset.rating) || 0;
-            var washroomEl = card.querySelector('.washroom-available, .washroom-unavailable, .washroom-unknown');
             var ratingCntEl = card.querySelector('.rating-count');
 
             var openBadge = open === '1'
@@ -223,9 +240,10 @@ async function initOverviewMap() {
                 ? (distEl.textContent.trim() + (durEl ? ' &nbsp;·&nbsp; ' + durEl.textContent.trim() : ''))
                 : '';
 
-            var washroomText = washroomEl ? washroomEl.textContent.trim() : '';
-            var washroomColor = washroomText.toLowerCase().indexOf('available') >= 0 &&
-                                washroomText.toLowerCase().indexOf('not') < 0 ? '#22c55e' : '#9aabb8';
+            // Google's restroom flag; nothing is shown when it's unknown.
+            var washroomText = card.dataset.washroom === 'AVAILABLE'   ? 'Washroom available'
+                             : card.dataset.washroom === 'UNAVAILABLE' ? 'No washroom' : '';
+            var washroomColor = card.dataset.washroom === 'AVAILABLE' ? '#22c55e' : '#9aabb8';
 
             // Reuse the card's server-built link (documented Maps URLs format — works in the iOS/Android apps).
             var mapsBtn = card.querySelector('.btn-maps');
@@ -250,6 +268,7 @@ async function initOverviewMap() {
                     infoWindow.setContent(content);
                     infoWindow.open({ map: overviewMap, anchor: stationMarker });
                     highlightCard(idx);
+                    if (window.revealStationCard) window.revealStationCard(c);   // card may be behind "Show more"
                     if (window.resultsSheet) window.resultsSheet.ensureOpen();
                     c.scrollIntoView({ behavior: 'smooth', block: sheetActive() ? 'start' : 'center' });
                 };
@@ -355,9 +374,15 @@ function tripPathUpTo(G, tripPath, lat, lng) {
     return tripPath.slice(0, bestIdx + 1).concat([target]);
 }
 
+var ROUTE_COLOR        = '#1A73E8';   // Google Maps route blue
+var ROUTE_CASING_COLOR = '#1557B0';
+
 /**
- * Highlights the route to the station with the shortest drive time and shows the badge.
- * Nearby mode uses the station's own polyline; route mode uses the trip route up to the pump.
+ * Finds the station with the shortest drive time, shows the "Fastest Route" badge and
+ * returns its card (or null).
+ * Nearby mode draws a teal line along that station's own polyline. Route mode draws no
+ * extra line — the blue trip route is already on the map — and only uses the trip route
+ * up to the pump for the initial map framing.
  */
 function drawFastestRoute(G, cards, tripPath, bounds) {
     var fastest = null;
@@ -367,20 +392,23 @@ function drawFastestRoute(G, cards, tripPath, bounds) {
         if (!tripPath && !card.dataset.polyline) return;
         if (!fastest || dur < parseInt(fastest.dataset.duration, 10)) fastest = card;
     });
-    if (!fastest) return;
+    if (!fastest) return null;
 
     try {
-        var path = tripPath
-            ? tripPathUpTo(G, tripPath, parseFloat(fastest.dataset.lat), parseFloat(fastest.dataset.lng))
-            : G.encoding.decodePath(fastest.dataset.polyline);
-        new G.Polyline({
-            path: path, map: overviewMap,
-            strokeColor: '#1d7b6e', strokeWeight: 6, strokeOpacity: 0.95, zIndex: 10
-        });
-        path.forEach(function(pt) { bounds.extend(pt); });
+        if (tripPath) {
+            tripPathUpTo(G, tripPath, parseFloat(fastest.dataset.lat), parseFloat(fastest.dataset.lng))
+                .forEach(function(pt) { bounds.extend(pt); });
+        } else {
+            var path = G.encoding.decodePath(fastest.dataset.polyline);
+            new G.Polyline({
+                path: path, map: overviewMap,
+                strokeColor: '#1d7b6e', strokeWeight: 6, strokeOpacity: 0.95, zIndex: 10
+            });
+            path.forEach(function(pt) { bounds.extend(pt); });
+        }
     } catch (pe) {
         console.warn('Fastest route draw failed:', pe.message);
-        return;
+        return null;
     }
 
     var badge  = document.getElementById('fastestBadge');
@@ -390,6 +418,7 @@ function drawFastestRoute(G, cards, tripPath, bounds) {
         text.textContent = 'Fastest Route' + (distEl ? ' • ' + distEl.textContent.trim() : '');
         badge.hidden = false;
     }
+    return fastest;
 }
 
 /* ── Auth failure ──────────────────────────────────────────────────────── */

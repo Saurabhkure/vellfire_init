@@ -69,12 +69,22 @@ class StationControllerResultsViewTest {
                 .andExpect(content().string(containsString("Indian Oil Corporation Ltd.")))
                 .andExpect(content().string(containsString("brand-badge--hp")))
                 .andExpect(content().string(containsString("brand-badge--unknown")))
+                .andExpect(content().string(containsString("src=\"/img/brands/indian-oil.png\"")))
+                .andExpect(content().string(containsString("src=\"/img/brands/hp.png\"")))
+                .andExpect(content().string(containsString("alt=\"Indian Oil Corporation Ltd. logo\"")))
                 .andExpect(content().string(containsString(">AMENITIES<")))
-                .andExpect(content().string(containsString("Washroom, Drinking Water, Free Air")))
-                .andExpect(content().string(containsString("+1 more")))
+                // First 2 amenities visible; the rest rendered hidden behind a real "+2 more" button
+                .andExpect(content().string(containsString(">Washroom, Drinking Water</span>")))
+                .andExpect(content().string(containsString("class=\"amenity-rest\" hidden>, Free Air, Parking</span>")))
+                .andExpect(content().string(containsString("class=\"more-count amenity-toggle\"")))
+                .andExpect(content().string(containsString("data-more-label=\"+2 more\"")))
+                .andExpect(content().string(containsString(">+2 more</button>")))
                 .andExpect(content().string(containsString("CNG")))
-                .andExpect(content().string(containsString("fuel-chip--more")))
-                .andExpect(content().string(not(containsString("EV Charging</span>"))))
+                // All six fuel types render in the scrollable row (no "+N" chip); arrows are toggled by JS
+                .andExpect(content().string(not(containsString("fuel-chip--more"))))
+                .andExpect(content().string(containsString("fuel-scroll-btn--next")))
+                .andExpect(content().string(containsString("EV Charging</span>")))
+                .andExpect(content().string(containsString("LPG</span>")))
                 .andExpect(content().string(containsString("This pump keeps its secrets")))
                 .andExpect(content().string(containsString("Not available")))
                 .andExpect(content().string(not(containsString("Washroom, Air"))))
@@ -100,7 +110,43 @@ class StationControllerResultsViewTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Pump Along Your Route")))
                 .andExpect(content().string(containsString("1 station on your route")))
-                .andExpect(content().string(containsString("brand-badge--bpcl")));
+                .andExpect(content().string(containsString("brand-badge--bpcl")))
+                // Google says washroom available, dataset has no amenities: one consistent answer.
+                .andExpect(content().string(containsString(">Washroom</span>")))
+                .andExpect(content().string(not(containsString("Not available"))))
+                .andExpect(content().string(not(containsString("washroom-available"))))
+                .andExpect(content().string(containsString("data-washroom=\"AVAILABLE\"")));
+    }
+
+    @Test
+    void moreThanTenPumpsShowFirstTenAndAShowMoreButton() throws Exception {
+        List<StationResult> twentyFive = new java.util.ArrayList<>();
+        for (int i = 0; i < 25; i++) {
+            twentyFive.add(station("Pump " + i, "Open", WashroomAvailability.UNKNOWN));
+        }
+        when(stationSearchService.search(anyDouble(), anyDouble())).thenReturn(new SearchResponse(twentyFive));
+
+        String html = mockMvc.perform(post("/search").param("latitude", "18.55").param("longitude", "73.88"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("id=\"showMoreBtn\"")))
+                .andExpect(content().string(containsString("Showing 10 of 25 pumps")))
+                .andExpect(content().string(containsString("id=\"showLessBtn\" hidden")))   // nothing to collapse yet
+                .andReturn().getResponse().getContentAsString();
+
+        // All 25 cards are rendered (so the map gets every pin); only the last 15 start hidden.
+        org.junit.jupiter.api.Assertions.assertEquals(25, html.split("class=\"station-card").length - 1);
+        org.junit.jupiter.api.Assertions.assertEquals(15, html.split("station-card is-paged-out").length - 1);
+    }
+
+    @Test
+    void tenOrFewerPumpsHaveNoShowMoreButton() throws Exception {
+        when(stationSearchService.search(anyDouble(), anyDouble())).thenReturn(new SearchResponse(List.of(
+                station("HP Pitstop", "Open", WashroomAvailability.UNKNOWN))));
+
+        mockMvc.perform(post("/search").param("latitude", "18.55").param("longitude", "73.88"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("id=\"showMoreBtn\""))))
+                .andExpect(content().string(not(containsString("is-paged-out"))));
     }
 
     @Test

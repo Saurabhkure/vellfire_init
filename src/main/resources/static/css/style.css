@@ -460,11 +460,17 @@ button { cursor: pointer; font-family: inherit; }
     list-style: none;
     margin: 0;
     padding: .3rem 0;
-    max-height: 220px;
+    max-height: 320px;          /* app.js shrinks this to the visible space when needed */
     overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
     box-shadow: 0 8px 24px rgba(15,34,54,.12);
     z-index: 200;
 }
+
+/* Temporary room below the card so a low field can be scrolled to the top
+   while its suggestion list is open (removed again on select / close). */
+body.ac-room .content-section { padding-bottom: 100vh; }
 
 .ac-dropdown.open {
     display: block;
@@ -719,6 +725,22 @@ button { cursor: pointer; font-family: inherit; }
 
 .map-pin-brand { line-height: 1; }
 
+/* Logo inside the teardrop: white disc so every logo reads on the map */
+.map-pin .map-pin-marker.brand-badge--logo {
+    background: var(--white);
+    border: 3px solid var(--white);
+    padding: 0;
+    overflow: visible;                          /* keep the number badge and tip visible */
+}
+
+/* Square logo sized to sit fully inside the round pin (inscribed square ≈ 71% of the circle) */
+.map-pin-logo {
+    display: block;
+    width: 72%;
+    height: 72%;
+    object-fit: contain;
+}
+
 .map-pin-num {
     position: absolute;
     top: -7px; right: -7px;
@@ -747,6 +769,14 @@ button { cursor: pointer; font-family: inherit; }
 .map-pin-chip strong { color: var(--text-primary); font-weight: 600; }
 
 .map-pin--compact .map-pin-chip { display: none; }
+
+/* Fastest pump: lightning mark on its chip */
+.map-pin-fastest {
+    color: var(--teal);
+    font-size: 12px;
+    margin-right: 3px;
+}
+.map-pin--fastest .map-pin-chip { box-shadow: 0 0 0 1.5px var(--teal), 0 1px 6px rgba(0,0,0,.25); }
 
 .map-pin.is-active .map-pin-chip { display: block; }
 .map-pin.is-active .map-pin-marker {
@@ -945,6 +975,77 @@ button { cursor: pointer; font-family: inherit; }
     gap: 1rem;
 }
 
+/* Hidden by the open-only filter, or not yet revealed by "Show more" */
+.station-card.is-filtered-out,
+.station-card.is-paged-out { display: none; }
+
+/* "Show more" */
+.show-more-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .6rem;
+    margin-top: 1.1rem;
+    /* Don't let the browser "follow" this button down as new cards appear above it;
+       the JS scrolls to the first new card instead. */
+    overflow-anchor: none;
+}
+
+/* Where "Show more" scrolls to: below the sticky header (desktop) / top of the sheet (mobile) */
+.station-card { scroll-margin-top: calc(var(--results-header-h, 72px) + 12px); }
+.station-card:focus:not(:focus-visible) { outline: none; }
+
+@media (max-width: 767px) {
+    .has-sheet .station-card { scroll-margin-top: 12px; }
+}
+
+.show-more-wrap[hidden] { display: none; }
+
+/* "Show more" and "Show less" side by side; either one can be hidden */
+.show-more-actions {
+    display: flex;
+    justify-content: center;
+    gap: .6rem;
+    width: 100%;
+    max-width: 440px;
+}
+
+.show-more-actions .btn-show-more { flex: 1; max-width: 320px; }
+.btn-show-more[hidden] { display: none; }
+
+/* Secondary style so "Show more" stays the main action */
+.btn-show-less {
+    border-color: var(--border);
+    color: var(--text-secondary);
+}
+
+.btn-show-less:hover { background: var(--cream-light); color: var(--text-primary); }
+
+.show-more-status {
+    font-size: .8rem;
+    color: var(--text-secondary);
+}
+
+.btn-show-more {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .4rem;
+    width: 100%;
+    max-width: 320px;
+    padding: .75rem 1.25rem;
+    border-radius: 50px;
+    border: 1.5px solid var(--teal);
+    background: var(--white);
+    color: var(--teal-dark);
+    font-size: .9rem;
+    font-weight: 600;
+    transition: background .2s, color .2s;
+}
+
+.btn-show-more:hover { background: var(--teal-dark); color: var(--white); }
+.btn-show-more:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
+
 /* Station card */
 .station-card {
     background: var(--white);
@@ -984,6 +1085,22 @@ button { cursor: pointer; font-family: inherit; }
 .brand-badge--jio-bp     { background: #0a7d3b; color: #ffffff; border-color: #086530; }
 .brand-badge--shell      { background: #ffd500; color: #dd1d21; border-color: #e6c000; font-size: .78rem; }
 .brand-badge--nayara     { background: #0057a8; color: #ffffff; border-color: #00478a; }
+
+/* Brand logo image (overrides the per-brand colours above) */
+.brand-badge.brand-badge--logo {
+    background: var(--white);
+    border: 1px solid var(--border);
+    padding: 3px;
+    overflow: hidden;
+}
+
+.brand-logo {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    border-radius: calc(var(--radius-sm) - 3px);
+}
 
 .card-name-block { flex: 1; min-width: 0; }
 
@@ -1084,14 +1201,6 @@ button { cursor: pointer; font-family: inherit; }
     margin-bottom: .2rem;
 }
 
-.washroom-status {
-    font-size: .8rem;
-    font-weight: 500;
-    display: flex;
-    align-items: center;
-    gap: .3rem;
-}
-
 .dot {
     width: 8px; height: 8px;
     border-radius: 50%;
@@ -1100,9 +1209,6 @@ button { cursor: pointer; font-family: inherit; }
 .dot-green { background: var(--green); }
 .dot-red   { background: var(--red); }
 
-.washroom-available  { color: var(--green); display: flex; align-items: center; gap: .3rem; }
-.washroom-unavailable { color: var(--red); display: flex; align-items: center; gap: .3rem; }
-.washroom-unknown    { color: var(--text-muted); font-style: italic; }
 
 /* Side badge */
 .side-badge {
@@ -1123,40 +1229,87 @@ button { cursor: pointer; font-family: inherit; }
 }
 
 /* Fuel type chips */
+/* Fuel types: one row that scrolls sideways when it doesn't fit */
+.fuel-scroller {
+    position: relative;
+    margin: 0 1.1rem;
+}
+
 .fuel-chips {
     list-style: none;
     display: flex;
-    margin: 0 1.1rem;
+    margin: 0;
     background: var(--cream-light);
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
-    overflow: hidden;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x proximity;
+    scroll-behavior: smooth;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;                    /* the ‹ › buttons replace the scrollbar */
 }
 
+.fuel-chips::-webkit-scrollbar { display: none; }
+
 .fuel-chip {
-    flex: 1;
+    flex: 1 0 auto;                           /* fill the row when few, natural width when many */
     display: flex;
     align-items: center;
     justify-content: center;
     gap: .4rem;
-    padding: .5rem .25rem;
+    padding: .5rem .7rem;
     font-size: .82rem;
     font-weight: 500;
     color: var(--text-primary);
-    min-width: 0;
+    white-space: nowrap;
+    scroll-snap-align: start;
 }
 
 .fuel-chip + .fuel-chip { border-left: 1px solid var(--border); }
 .fuel-chip svg { flex-shrink: 0; }
 
-.fuel-chip--more {
-    flex: 0 0 auto;
-    padding: .5rem .75rem;
-    color: var(--text-secondary);
-    font-weight: 600;
+/* ‹ › buttons sit over the row's ends with a fade so the cut-off chip reads as "more" */
+.fuel-scroll-btn {
+    position: absolute;
+    top: 1px; bottom: 1px;
+    width: 34px;
+    display: flex;
+    align-items: center;
+    border: none;
+    padding: 0;
+    color: var(--teal-dark);
+    z-index: 1;
+}
+
+.fuel-scroll-btn[hidden] { display: none; }
+
+.fuel-scroll-btn--next {
+    right: 1px;
+    justify-content: flex-end;
+    padding-right: 4px;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    background: linear-gradient(to right, rgba(248,245,240,0), var(--cream-light) 45%);
+}
+
+.fuel-scroll-btn--prev {
+    left: 1px;
+    justify-content: flex-start;
+    padding-left: 4px;
+    border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+    background: linear-gradient(to left, rgba(248,245,240,0), var(--cream-light) 45%);
+}
+
+.fuel-scroll-btn:hover { color: var(--teal); }
+.fuel-scroll-btn:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+
+@media (prefers-reduced-motion: reduce) {
+    .fuel-chips { scroll-behavior: auto; }
 }
 
 .fuel-chips--empty {
+    margin: 0 1.1rem;                         /* not inside .fuel-scroller, so it needs its own inset */
+    overflow: hidden;
     justify-content: center;
     padding: .5rem .25rem;
     font-size: .82rem;
@@ -1171,6 +1324,21 @@ button { cursor: pointer; font-family: inherit; }
     color: var(--text-secondary);
     white-space: nowrap;
 }
+
+/* "+N more" / "Show less" on the amenities line — a real button styled as a link */
+.amenity-toggle {
+    background: none;
+    border: none;
+    padding: .1rem .2rem;
+    margin-left: .25rem;
+    border-radius: 4px;
+    color: var(--teal);
+    cursor: pointer;
+    vertical-align: baseline;
+}
+
+.amenity-toggle:hover { text-decoration: underline; }
+.amenity-toggle:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
 
 /* Dataset attribution under the station list (CC BY 4.0) */
 .data-attribution {
@@ -1766,11 +1934,11 @@ body.processing-open { overflow: hidden; }
     .info-block-header svg { width: 13px; height: 13px; flex-shrink: 0; }
     .info-label { font-size: .58rem; letter-spacing: .04em; }
     .info-value, .washroom-title { font-size: .88rem; }
-    .info-sub, .washroom-status { font-size: .72rem; }
+    .info-sub { font-size: .72rem; }
     .side-badge { font-size: .66rem; }
 
-    .fuel-chips { margin: .1rem .85rem 0; }
-    .fuel-chip { font-size: .72rem; gap: .25rem; padding: .4rem .15rem; }
+    .fuel-scroller, .fuel-chips--empty { margin: .1rem .85rem 0; }
+    .fuel-chip { font-size: .72rem; gap: .25rem; padding: .4rem .55rem; }
     .fuel-chip svg { width: 13px; height: 13px; }
 
     .card-actions { padding: .7rem .85rem .85rem; gap: .5rem; }

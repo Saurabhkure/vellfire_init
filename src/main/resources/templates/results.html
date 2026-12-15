@@ -99,10 +99,12 @@
                         ⚠️ Distance data could not be loaded for some stations.
                     </div>
 
-                    <div class="station-list" id="stationList">
+                    <div class="station-list" id="stationList" data-page-size="10">
 
+                        <!-- Cards after the first page start hidden; "Show more" reveals them -->
                         <div class="station-card"
                              th:each="station,iter : ${response.stations}"
+                             th:classappend="${iter.index >= 10} ? 'is-paged-out'"
                              th:with="brand=${station.brand}"
                              th:attr="data-distance=${station.drivingDistanceMeters != null ? station.drivingDistanceMeters : 999999999},
                                       data-duration=${station.estimatedDurationSeconds != null ? station.estimatedDurationSeconds : 999999999},
@@ -112,13 +114,16 @@
                                       data-lat=${station.placeLatitude},
                                       data-lng=${station.placeLongitude},
                                       data-place-id=${station.placeId},
+                                      data-washroom=${station.washroomAvailability != null ? station.washroomAvailability.name() : 'UNKNOWN'},
                                       data-polyline=${station.routePolyline}">
 
                             <!-- Card top row: brand badge + name + status -->
                             <div class="card-top">
-                                <div class="brand-badge" th:classappend="'brand-badge--' + ${brand.cssModifier}">
-                                    <span th:if="${brand.shortLabel != null}" th:text="${brand.shortLabel}">IOC</span>
-                                    <span th:if="${brand.shortLabel == null}"
+                                <div class="brand-badge" th:classappend="'brand-badge--' + ${brand.cssModifier} + (${brand.logoPath != null} ? ' brand-badge--logo' : '')">
+                                    <img th:if="${brand.logoPath != null}" th:src="@{${brand.logoPath}}"
+                                         th:alt="${brand.companyName} + ' logo'" class="brand-logo"
+                                         width="52" height="52" loading="lazy" decoding="async"/>
+                                    <span th:if="${brand.logoPath == null}"
                                           th:text="${station.name != null and station.name.length() > 1 ? station.name.substring(0,2).toUpperCase() : '??'}">IN</span>
                                 </div>
                                 <div class="card-name-block">
@@ -175,37 +180,31 @@
                                         </svg>
                                         <span class="info-label">AMENITIES</span>
                                     </div>
-                                    <p class="info-value washroom-title"
+                                    <!-- First 2 amenities; "+N more" expands the rest in place -->
+                                    <p class="info-value washroom-title amenity-list"
                                        th:if="${!station.displayAmenities.isEmpty()}"
                                        th:title="${#strings.listJoin(station.displayAmenities, ', ')}">
-                                        <span th:text="${#strings.listJoin(station.amenityPreview, ', ')}">Washroom, Drinking Water, Free Air</span>
-                                        <span class="more-count" th:if="${station.moreAmenitiesCount > 0}"
-                                              th:text="'+' + ${station.moreAmenitiesCount} + ' more'">+2 more</span>
+                                        <span th:text="${#strings.listJoin(station.amenityPreview, ', ')}">Washroom, Free Air</span><span
+                                              class="amenity-rest" th:if="${station.moreAmenitiesCount > 0}" hidden
+                                              th:text="', ' + ${#strings.listJoin(station.moreAmenities, ', ')}">, Parking, ATM</span>
+                                        <button type="button" class="more-count amenity-toggle"
+                                                th:if="${station.moreAmenitiesCount > 0}" aria-expanded="false"
+                                                th:attr="data-more-label='+' + ${station.moreAmenitiesCount} + ' more'"
+                                                th:text="'+' + ${station.moreAmenitiesCount} + ' more'">+2 more</button>
                                     </p>
                                     <p class="info-value info-na" th:if="${station.displayAmenities.isEmpty()}">Not available</p>
-                                    <div class="washroom-status">
-                                        <span class="washroom-available"
-                                              th:if="${station.washroomAvailability != null and station.washroomAvailability.name() == 'AVAILABLE'}">
-                                            <span class="dot dot-green"></span> Available
-                                        </span>
-                                        <span class="washroom-unavailable"
-                                              th:if="${station.washroomAvailability != null and station.washroomAvailability.name() == 'UNAVAILABLE'}">
-                                            <span class="dot dot-red"></span> Not Available
-                                        </span>
-                                        <span class="washroom-unknown"
-                                              th:if="${station.washroomAvailability == null or station.washroomAvailability.name() == 'UNKNOWN'}">
-                                            Unknown
-                                        </span>
-                                    </div>
                                 </div>
 
                             </div>
 
-                            <!-- Fuel types -->
+                            <!-- Fuel types: all of them, in a row that scrolls sideways; ‹ › appear only when it overflows -->
+                            <div class="fuel-scroller" th:if="${!station.displayFuelTypes.isEmpty()}">
+                            <button type="button" class="fuel-scroll-btn fuel-scroll-btn--prev" aria-label="Show previous fuel types" hidden>
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+                            </button>
                             <ul class="fuel-chips" aria-label="Fuel types"
-                                th:if="${!station.displayFuelTypes.isEmpty()}"
                                 th:title="${#strings.listJoin(station.displayFuelTypes, ', ')}">
-                                <li class="fuel-chip" th:each="fuel : ${station.fuelTypePreview}"
+                                <li class="fuel-chip" th:each="fuel : ${station.displayFuelTypes}"
                                     th:with="fuelKey=${#strings.toLowerCase(fuel)},
                                              isGreen=${fuelKey == 'cng' or #strings.startsWith(fuelKey, 'e2') or #strings.startsWith(fuelKey, 'e1')}">
                                     <!-- CNG: leaf -->
@@ -223,9 +222,11 @@
                                     </svg>
                                     <span th:text="${fuel}">Petrol</span>
                                 </li>
-                                <li class="fuel-chip fuel-chip--more" th:if="${station.moreFuelTypesCount > 0}"
-                                    th:text="'+' + ${station.moreFuelTypesCount}">+2</li>
                             </ul>
+                            <button type="button" class="fuel-scroll-btn fuel-scroll-btn--next" aria-label="Show more fuel types" hidden>
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+                            </button>
+                            </div>
                             <p class="fuel-chips fuel-chips--empty" th:if="${station.displayFuelTypes.isEmpty()}">
                                 This pump keeps its secrets
                             </p>
@@ -259,6 +260,25 @@
                                 </a>
                             </div>
 
+                        </div>
+                    </div>
+
+                    <div class="show-more-wrap" id="showMoreWrap" th:if="${stationCount > 10}">
+                        <p class="show-more-status" id="showMoreStatus" aria-live="polite"
+                           th:text="'Showing 10 of ' + ${stationCount} + ' pumps'">Showing 10 of 60 pumps</p>
+                        <div class="show-more-actions">
+                            <button type="button" class="btn-show-more" id="showMoreBtn">
+                                <span id="showMoreLabel">Show more</span>
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <polyline points="6 9 12 15 18 9"/>
+                                </svg>
+                            </button>
+                            <button type="button" class="btn-show-more btn-show-less" id="showLessBtn" hidden>
+                                <span>Show less</span>
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <polyline points="18 15 12 9 6 15"/>
+                                </svg>
+                            </button>
                         </div>
                     </div>
 
