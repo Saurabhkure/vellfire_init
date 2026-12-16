@@ -1,13 +1,16 @@
 package com.website.vellfire_init.service;
 
+import com.website.vellfire_init.dto.google.GooglePlacesResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -16,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
@@ -24,6 +28,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.startsWith;
 
 /** Text Search pagination for route searches — uses a mock HTTP server, no real Google calls. */
 class RouteStationSearchPagingTest {
@@ -33,12 +38,15 @@ class RouteStationSearchPagingTest {
 
     private MockRestServiceServer server;
     private RouteStationSearchService service;
+    private GooglePlacesStorageService storageService;
 
     @BeforeEach
     void setUp() {
         RestClient.Builder builder = RestClient.builder();
         server = MockRestServiceServer.bindTo(builder).build();
-        service = new RouteStationSearchService(builder.build(), mock(OutletEnrichmentService.class));
+        storageService = mock(GooglePlacesStorageService.class);
+        service = new RouteStationSearchService(builder.build(), mock(OutletEnrichmentService.class),
+                storageService);
         ReflectionTestUtils.setField(service, "apiKey", "test-key");
         ReflectionTestUtils.setField(service, "routeMaxPages", 3);
     }
@@ -74,7 +82,7 @@ class RouteStationSearchPagingTest {
 
         assertEquals(60, merged.places.size());
         assertEquals(60, merged.routingSummaries.size());
-        assertEquals("c19", merged.places.get(59).id);
+        assertEquals("c19", merged.places.get(59).getId());
         server.verify();   // exactly 3 requests even though a 4th token was returned
     }
 
@@ -113,6 +121,23 @@ class RouteStationSearchPagingTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void routeSearchPersistsAllGooglePlaces() {
+        server.expect(requestTo(startsWith("https://router.project-osrm.org/")))
+              .andRespond(withSuccess("{\"code\":\"Ok\",\"routes\":[{\"geometry\":\"abc\",\"distance\":1000,\"duration\":60}]}",
+                      MediaType.APPLICATION_JSON));
+        expectPage(page("a", 3, null));
+
+        service.search(18.5, 73.8, 18.6, 73.9);
+
+        ArgumentCaptor<List<GooglePlacesResponse.PlaceDto>> saved = ArgumentCaptor.forClass(List.class);
+        verify(storageService).saveNewPlacesAsync(saved.capture());
+        assertEquals(List.of("a0", "a1", "a2"),
+                saved.getValue().stream().map(GooglePlacesResponse.PlaceDto::getId).toList());
+        server.verify();
+    }
+
+    @Test
     void firstPageFailurePropagates() {
         server.expect(requestTo(PLACES_URL)).andRespond(withServerError());
         assertThrows(Exception.class, () -> service.fetchAllPages(BODY));
@@ -129,7 +154,7 @@ class RouteStationSearchPagingTest {
 
         assertEquals(5, merged.places.size());                       // a0 a1 a2 b0 b1
         assertEquals(merged.places.size(), merged.routingSummaries.size());
-        assertEquals("b0", merged.places.get(3).id);
+        assertEquals("b0", merged.places.get(3).getId());
         assertEquals(7.0, merged.routingSummaries.get(3).legs.get(0).distanceMeters); // b0 keeps its own summary
         assertNull(merged.routingSummaries.get(4));                   // b1 had no summary
     }

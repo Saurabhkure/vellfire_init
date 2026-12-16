@@ -2,6 +2,8 @@ package com.website.vellfire_init.service;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.website.vellfire_init.dto.google.GooglePlacesResponse;
+import com.website.vellfire_init.dto.google.GooglePlacesResponse.PlaceDto;
 import com.website.vellfire_init.model.SearchResponse;
 import com.website.vellfire_init.model.StationResult;
 import com.website.vellfire_init.model.WashroomAvailability;
@@ -27,6 +29,8 @@ import java.util.Set;
  * Step 2 — Google Places searchText: search for gas stations along that polyline
  *           using searchAlongRouteParameters.
  * Step 3 — Add fuel types, amenities and brand from the fuel outlet dataset.
+ *
+ * Places returned by Google are also persisted to Supabase asynchronously (insert-only).
  */
 @Service
 public class RouteStationSearchService {
@@ -47,6 +51,7 @@ public class RouteStationSearchService {
 
     private final RestClient restClient;
     private final OutletEnrichmentService outletEnrichmentService;
+    private final GooglePlacesStorageService googlePlacesStorageService;
 
     @Value("${app.google.places.api-key}")
     private String apiKey;
@@ -56,9 +61,11 @@ public class RouteStationSearchService {
     private int routeMaxPages;
 
     public RouteStationSearchService(RestClient restClient,
-                                     OutletEnrichmentService outletEnrichmentService) {
+                                     OutletEnrichmentService outletEnrichmentService,
+                                     GooglePlacesStorageService googlePlacesStorageService) {
         this.restClient = restClient;
         this.outletEnrichmentService = outletEnrichmentService;
+        this.googlePlacesStorageService = googlePlacesStorageService;
     }
 
     public SearchResponse search(double sourceLat, double sourceLng,
@@ -123,6 +130,9 @@ public class RouteStationSearchService {
 
         log.debug("Places returned {} results", placesResponse.places.size());
 
+        // Async fire-and-forget: persist new places to DB (insert-only, skip existing)
+        googlePlacesStorageService.saveNewPlacesAsync(placesResponse.places);
+
         // ── Map results to StationResult ────────────────────────────────────
         List<StationResult> stations = new ArrayList<>();
         List<RoutingSummary> summaries = placesResponse.routingSummaries != null
@@ -130,30 +140,31 @@ public class RouteStationSearchService {
 
         for (int i = 0; i < placesResponse.places.size(); i++) {
             PlaceDto p = placesResponse.places.get(i);
-            if (p.id == null || p.location == null) continue;
-            if (!"OPERATIONAL".equalsIgnoreCase(p.businessStatus)) continue;
+            if (p.getId() == null || p.getLocation() == null) continue;
+            if (!"OPERATIONAL".equalsIgnoreCase(p.getBusinessStatus())) continue;
 
             StationResult s = new StationResult();
-            s.setPlaceId(p.id);
-            s.setName(p.displayName != null ? p.displayName.text : "Unknown Station");
-            s.setAddress(p.formattedAddress);
-            s.setPlaceLatitude(p.location.latitude);
-            s.setPlaceLongitude(p.location.longitude);
-            s.setGoogleRating(p.rating);
-            s.setGoogleRatingCount(p.userRatingCount);
-            s.setMapsUrl(GoogleMapsLinks.placeUrl(p.id, p.location.latitude, p.location.longitude));
+            s.setPlaceId(p.getId());
+            s.setName(p.getDisplayName() != null ? p.getDisplayName().getText() : "Unknown Station");
+            s.setAddress(p.getFormattedAddress());
+            s.setPlaceLatitude(p.getLocation().getLatitude());
+            s.setPlaceLongitude(p.getLocation().getLongitude());
+            s.setGoogleRating(p.getRating());
+            s.setGoogleRatingCount(p.getUserRatingCount());
+            s.setMapsUrl(GoogleMapsLinks.placeUrl(p.getId(),
+                    p.getLocation().getLatitude(), p.getLocation().getLongitude()));
 
             // Open status
-            OpeningHours hours = p.currentOpeningHours != null
-                    ? p.currentOpeningHours : p.regularOpeningHours;
-            if (hours != null && hours.openNow != null) {
-                s.setOpenStatus(Boolean.TRUE.equals(hours.openNow) ? "Open" : "Closed");
+            GooglePlacesResponse.OpeningHours hours = p.getCurrentOpeningHours() != null
+                    ? p.getCurrentOpeningHours() : p.getRegularOpeningHours();
+            if (hours != null && hours.getOpenNow() != null) {
+                s.setOpenStatus(Boolean.TRUE.equals(hours.getOpenNow()) ? "Open" : "Closed");
             }
 
             // Washroom
-            if (Boolean.TRUE.equals(p.restroom)) {
+            if (Boolean.TRUE.equals(p.getRestroom())) {
                 s.setWashroomAvailability(WashroomAvailability.AVAILABLE);
-            } else if (Boolean.FALSE.equals(p.restroom)) {
+            } else if (Boolean.FALSE.equals(p.getRestroom())) {
                 s.setWashroomAvailability(WashroomAvailability.UNAVAILABLE);
             } else {
                 s.setWashroomAvailability(WashroomAvailability.UNKNOWN);
@@ -237,7 +248,7 @@ public class RouteStationSearchService {
             List<RoutingSummary> pageSummaries = resp.routingSummaries != null ? resp.routingSummaries : List.of();
             for (int i = 0; i < resp.places.size(); i++) {
                 PlaceDto place = resp.places.get(i);
-                if (place.id != null && !seenIds.add(place.id)) continue;   // duplicate across pages
+                if (place.getId() != null && !seenIds.add(place.getId())) continue;   // duplicate across pages
                 merged.places.add(place);
                 merged.routingSummaries.add(i < pageSummaries.size() ? pageSummaries.get(i) : null);
             }
@@ -272,36 +283,6 @@ public class RouteStationSearchService {
         @JsonProperty("places")            List<PlaceDto> places;
         @JsonProperty("routingSummaries")  List<RoutingSummary> routingSummaries;
         @JsonProperty("nextPageToken")     String nextPageToken;
-    }
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    static class PlaceDto {
-        @JsonProperty("id")                     String id;
-        @JsonProperty("displayName")            DisplayName displayName;
-        @JsonProperty("formattedAddress")       String formattedAddress;
-        @JsonProperty("location")               LatLng location;
-        @JsonProperty("businessStatus")         String businessStatus;
-        @JsonProperty("rating")                 Double rating;
-        @JsonProperty("userRatingCount")        Integer userRatingCount;
-        @JsonProperty("currentOpeningHours")    OpeningHours currentOpeningHours;
-        @JsonProperty("regularOpeningHours")    OpeningHours regularOpeningHours;
-        @JsonProperty("restroom")               Boolean restroom;
-    }
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    static class DisplayName {
-        @JsonProperty("text") String text;
-    }
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    static class LatLng {
-        @JsonProperty("latitude")  double latitude;
-        @JsonProperty("longitude") double longitude;
-    }
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    static class OpeningHours {
-        @JsonProperty("openNow") Boolean openNow;
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

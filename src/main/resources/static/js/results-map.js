@@ -44,7 +44,8 @@ async function loadMaps() {
         encoding:              geoLib.encoding,
         spherical:             geoLib.spherical,
         LatLngBounds:          coreLib.LatLngBounds,
-        ControlPosition:       coreLib.ControlPosition
+        ControlPosition:       coreLib.ControlPosition,
+        ColorScheme:           coreLib.ColorScheme
     };
     return mapsCache;
 }
@@ -78,6 +79,7 @@ async function initOverviewMap() {
             center:             centre,
             zoom:               12,
             mapId:              'DEMO_MAP_ID',
+            colorScheme:        G.ColorScheme ? G.ColorScheme.DARK : 'DARK',   // dark map theme (set at creation only)
             mapTypeControl:     false,
             streetViewControl:  false,
             fullscreenControl:  true,

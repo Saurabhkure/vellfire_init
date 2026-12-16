@@ -214,11 +214,30 @@ var resultsSheet = (function() {
 
     function headerHeight() { return header ? header.offsetHeight : 0; }
 
+    var HALF_MAX_RATIO = 0.55;   // the half sheet never covers more than this much of the screen
+    var HALF_GAP       = 12;     // px of breathing room below the first card when it's the only one
+    var NEXT_PEEK      = 28;     // px of the second card left showing, as a hint that the list scrolls
+
+    /** Height that shows the sheet header, the first visible card and a sliver of the next, leaving the rest for the map. */
+    function oneCardHeight(vh) {
+        var max = Math.round(vh * HALF_MAX_RATIO);
+        var scrollEl = document.getElementById('sheetScroll');
+        var cards = stationCards().filter(function(c) {
+            return !c.classList.contains('is-filtered-out') && !c.classList.contains('is-paged-out');
+        });
+        if (!scrollEl || !cards.length) return max;
+        var listTop = scrollEl.getBoundingClientRect().top - scrollEl.scrollTop;
+        var visible = cards[1]
+            ? cards[1].getBoundingClientRect().top - listTop + NEXT_PEEK
+            : cards[0].getBoundingClientRect().bottom - listTop + HALF_GAP;
+        return Math.min(max, Math.round(handle.offsetHeight + visible));
+    }
+
     function snapHeights() {
         var vh = window.innerHeight;
         return {
             collapsed: handle.offsetHeight,
-            half:      Math.round(vh * 0.55),
+            half:      oneCardHeight(vh),
             full:      vh - headerHeight() - 12
         };
     }
@@ -372,6 +391,7 @@ var resultsSheet = (function() {
     }
 
     window.addEventListener('resize', apply);
+    window.addEventListener('load', apply);          // re-measure the first card once fonts and logos are in
     MOBILE_QUERY.addEventListener('change', apply);
     apply();
 
