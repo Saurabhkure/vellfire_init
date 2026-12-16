@@ -86,10 +86,29 @@
             <section class="results-sheet" id="resultsSheet" aria-labelledby="sheetTitle">
                 <div class="sheet-header" id="sheetHandle">
                     <button type="button" class="sheet-grip" id="sheetGrip" aria-label="Expand or collapse station list"></button>
-                    <h2 class="sheet-title" id="sheetTitle">
+                    <!-- Kept for screen readers (labels the sheet); the switches below take its place visually -->
+                    <h2 class="sheet-title visually-hidden" id="sheetTitle">
                         <span id="visibleCount" th:text="${stationCount}">3</span>
                         <span th:text="(${stationCount} == 1 ? 'Pump' : 'Pumps') + (${isRoute} ? ' Along Your Route' : ' Nearby')">Pumps Nearby</span>
                     </h2>
+
+                    <!-- Fuel filters: a pump stays if it offers any switched-on fuel -->
+                    <div class="fuel-filter-bar">
+                        <div class="fuel-filter-toggles" role="group" aria-label="Filter by fuel">
+                            <button type="button" class="fuel-toggle fuel-toggle--ev" id="evToggle"
+                                    role="switch" aria-checked="false" data-filter="ev">
+                                <span class="fuel-toggle-label">EV</span>
+                                <span class="fuel-toggle-track" aria-hidden="true"><span class="fuel-toggle-knob"></span></span>
+                            </button>
+                            <button type="button" class="fuel-toggle fuel-toggle--cng" id="cngToggle"
+                                    role="switch" aria-checked="false" data-filter="cng">
+                                <span class="fuel-toggle-label">CNG</span>
+                                <span class="fuel-toggle-track" aria-hidden="true"><span class="fuel-toggle-knob"></span></span>
+                            </button>
+                        </div>
+                        <img class="fuel-filter-logo" th:src="@{/img/fuelup.gif}" alt="FuelUp"
+                             width="81" height="32" decoding="async"/>
+                    </div>
                 </div>
 
                 <div class="sheet-scroll" id="sheetScroll">
@@ -105,11 +124,15 @@
                         <div class="station-card"
                              th:each="station,iter : ${response.stations}"
                              th:classappend="${iter.index >= 10} ? 'is-paged-out'"
-                             th:with="brand=${station.brand}"
+                             th:with="brand=${station.brand},
+                                      hasEv=${station.displayFuelTypes.contains('EV Charging')},
+                                      hasCng=${station.displayFuelTypes.contains('CNG')}"
                              th:attr="data-distance=${station.drivingDistanceMeters != null ? station.drivingDistanceMeters : 999999999},
                                       data-duration=${station.estimatedDurationSeconds != null ? station.estimatedDurationSeconds : 999999999},
                                       data-rating=${station.googleRating != null ? station.googleRating : 0},
                                       data-open=${station.openStatus == 'Open' ? 1 : 0},
+                                      data-ev=${hasEv ? 1 : 0},
+                                      data-cng=${hasCng ? 1 : 0},
                                       data-index=${iter.index},
                                       data-lat=${station.placeLatitude},
                                       data-lng=${station.placeLongitude},
@@ -139,6 +162,7 @@
                                             <span class="rating-count" th:if="${station.googleRatingCount != null}"
                                                   th:text="'(' + ${station.googleRatingCount} + ')'"></span>
                                         </span>
+                                        <span class="ev-badge" th:if="${hasEv}">EV Charging</span>
                                     </div>
                                 </div>
                                 <span class="status-pill status-open"   th:if="${station.openStatus == 'Open'}"><span class="dot dot-green"></span>Open</span>
@@ -261,6 +285,15 @@
                             </div>
 
                         </div>
+                    </div>
+
+                    <!-- Shown by results-page.js when the EV / CNG switches leave no pumps -->
+                    <div class="filter-empty" id="filterEmpty" role="status" hidden>
+                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12.5"/><circle cx="12" cy="16" r=".6" fill="currentColor"/>
+                        </svg>
+                        <p class="filter-empty-title" id="filterEmptyTitle">No matching pumps</p>
+                        <p class="filter-empty-text">Try turning off a filter to see more pumps.</p>
                     </div>
 
                     <div class="show-more-wrap" id="showMoreWrap" th:if="${stationCount > 10}">

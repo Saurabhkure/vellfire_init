@@ -975,6 +975,83 @@ body.ac-room .content-section { padding-bottom: 100vh; }
     gap: 1rem;
 }
 
+/* EV / CNG switches + "Sample matches" above the list */
+.fuel-filter-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+}
+
+.fuel-filter-toggles { display: flex; gap: .5rem; }
+
+.fuel-toggle {
+    --toggle-color: var(--navy);
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    padding: .2rem .25rem .2rem .65rem;
+    border: 1.5px solid var(--toggle-color);
+    border-radius: 50px;
+    background: var(--white);
+    color: var(--toggle-color);
+    font-size: .75rem;
+    font-weight: 700;
+    transition: background .2s, color .2s;
+}
+.fuel-toggle--cng { --toggle-color: var(--teal); }
+.fuel-toggle[aria-checked="true"] { background: var(--toggle-color); color: var(--white); }
+.fuel-toggle:focus-visible { outline: 2px solid var(--toggle-color); outline-offset: 2px; }
+
+.fuel-toggle-track {
+    position: relative;
+    width: 30px; height: 16px;
+    border-radius: 50px;
+    background: #cfd6db;
+    transition: background .2s;
+}
+.fuel-toggle[aria-checked="true"] .fuel-toggle-track { background: rgba(255,255,255,.25); }
+
+.fuel-toggle-knob {
+    position: absolute;
+    top: 2px; left: 2px;
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: var(--white);
+    box-shadow: 0 1px 3px rgba(0,0,0,.25);
+    transition: transform .2s;
+}
+.fuel-toggle[aria-checked="true"] .fuel-toggle-knob { transform: translateX(14px); }
+
+/* Animated FuelUp wordmark; its backdrop is baked in as --cream-light, so it sits flush on the sheet */
+.fuel-filter-logo {
+    flex-shrink: 0;
+    display: block;
+    height: 32px;
+    width: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .fuel-toggle, .fuel-toggle-track, .fuel-toggle-knob { transition: none; }
+}
+
+/* Empty list after the EV / CNG switches */
+.filter-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .35rem;
+    padding: 1.75rem 1rem;
+    border: 1px dashed #f0b4b4;
+    border-radius: var(--radius-md);
+    background: #fff5f5;
+    color: #b42318;
+    text-align: center;
+}
+.filter-empty[hidden] { display: none; }
+.filter-empty-title { font-size: .95rem; font-weight: 700; }
+.filter-empty-text  { font-size: .8rem; color: var(--text-secondary); }
+
 /* Hidden by the open-only filter, or not yet revealed by "Show more" */
 .station-card.is-filtered-out,
 .station-card.is-paged-out { display: none; }
@@ -1129,6 +1206,17 @@ body.ac-room .content-section { padding-bottom: 100vh; }
     align-items: center;
     gap: .2rem;
     margin-left: .35rem;
+}
+
+.ev-badge {
+    flex-shrink: 0;
+    margin-left: .35rem;
+    padding: .1rem .45rem;
+    border-radius: 6px;
+    background: #e8eefb;
+    color: #1e3a8a;
+    font-size: .72rem;
+    font-weight: 600;
 }
 
 .star-icon { color: #f59e0b; font-size: .9rem; }
@@ -1925,6 +2013,7 @@ body.processing-open { overflow: hidden; }
     .card-company-short { display: inline; font-weight: 600; }
     .card-rating .rating-count { overflow: hidden; text-overflow: ellipsis; }
     .card-rating { margin-left: .2rem; }
+    .ev-badge { margin-left: .2rem; font-size: .64rem; padding: .05rem .35rem; }
     .star-icon { font-size: .8rem; }
     .status-pill { font-size: .68rem; padding: .2rem .5rem; gap: .25rem; }
     .status-pill .dot { width: 6px; height: 6px; }

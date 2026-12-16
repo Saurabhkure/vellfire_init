@@ -5,13 +5,14 @@
 
 /* ── Sorting, filtering and "Show more" paging ─────────────────────────────
    Cards stay in the DOM; visibility is driven by two classes:
-     is-filtered-out — hidden by the "Currently Open" filter
+     is-filtered-out — hidden by the "Currently Open" filter or the EV / CNG switches
      is-paged-out    — beyond the number of cards revealed so far
    ──────────────────────────────────────────────────────────────────────── */
 var stationListEl = document.getElementById('stationList');
 var PAGE_SIZE     = stationListEl ? (parseInt(stationListEl.dataset.pageSize, 10) || 10) : 10;
 var shownLimit    = PAGE_SIZE;
 var openOnly      = false;
+var fuelFilters   = { ev: false, cng: false };
 
 function stationCards() {
     return stationListEl ? Array.from(stationListEl.querySelectorAll('.station-card')) : [];
@@ -21,7 +22,12 @@ function stationCards() {
 function applyPaging() {
     var matching = 0;
     stationCards().forEach(function(card) {
-        var matches = !openOnly || card.dataset.open === '1';
+        // Fuel switches combine with OR: with both on, a pump offering either EV or CNG stays.
+        var anyFuel   = fuelFilters.ev || fuelFilters.cng;
+        var fuelMatch = !anyFuel
+            || (fuelFilters.ev  && card.dataset.ev  === '1')
+            || (fuelFilters.cng && card.dataset.cng === '1');
+        var matches = (!openOnly || card.dataset.open === '1') && fuelMatch;
         card.classList.toggle('is-filtered-out', !matches);
         if (matches) matching++;
         card.classList.toggle('is-paged-out', matches && matching > shownLimit);
@@ -29,6 +35,7 @@ function applyPaging() {
 
     var countEl = document.getElementById('visibleCount');
     if (countEl) countEl.textContent = matching;
+    updateFilterEmpty(matching);
 
     var wrap = document.getElementById('showMoreWrap');
     if (!wrap) return;
@@ -41,6 +48,19 @@ function applyPaging() {
     document.getElementById('showMoreBtn').hidden = remaining <= 0;
     var lessBtn = document.getElementById('showLessBtn');
     if (lessBtn) lessBtn.hidden = shown <= PAGE_SIZE;
+}
+
+/** Explains an empty list when the EV / CNG switches filter out every pump. */
+function updateFilterEmpty(matching) {
+    var box = document.getElementById('filterEmpty');
+    if (!box) return;
+    var fuels = [];
+    if (fuelFilters.ev)  fuels.push('EV charging');
+    if (fuelFilters.cng) fuels.push('CNG');
+    box.hidden = matching > 0 || fuels.length === 0;
+    if (box.hidden) return;
+    document.getElementById('filterEmptyTitle').textContent =
+        'No pumps with ' + fuels.join(' or ') + (openOnly ? ' are open right now' : ' found here');
 }
 
 function sortStations(mode) {
@@ -73,6 +93,16 @@ var sortSelectEl = document.getElementById('sortSelect');
 if (sortSelectEl) {
     sortSelectEl.addEventListener('change', function() { sortStations(sortSelectEl.value); });
 }
+
+document.querySelectorAll('.fuel-toggle').forEach(function(toggle) {
+    toggle.addEventListener('click', function() {
+        var key = toggle.dataset.filter;
+        fuelFilters[key] = !fuelFilters[key];
+        toggle.setAttribute('aria-checked', fuelFilters[key] ? 'true' : 'false');
+        shownLimit = PAGE_SIZE;   // a new filter starts from the first page again
+        applyPaging();
+    });
+});
 
 var showMoreBtn = document.getElementById('showMoreBtn');
 if (showMoreBtn) {
@@ -257,6 +287,7 @@ var resultsSheet = (function() {
 
     handle.addEventListener('pointerdown', function(e) {
         if (!isActive()) return;
+        if (e.target.closest('.fuel-filter-bar')) return;   // let the EV / CNG switches take the tap
         drag = { startY: e.clientY, startHeight: sheet.offsetHeight, moved: false };
         handle.setPointerCapture(e.pointerId);
     });
