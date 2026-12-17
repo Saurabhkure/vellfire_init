@@ -74,13 +74,16 @@ async function initOverviewMap() {
 
         // IMPORTANT: do NOT set styles[] when mapId is used — they are mutually exclusive
         var sheetMode = sheetActive();
+        // iPhone Safari has no element Fullscreen API, so Google hides its button there —
+        // use our own CSS "fill the screen" control instead.
+        var nativeFullscreen = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
         overviewMap = new G.Map(mapEl, {
             center:             centre,
             zoom:               12,
             mapId:              'DEMO_MAP_ID',
             mapTypeControl:     false,
             streetViewControl:  false,
-            fullscreenControl:  true,
+            fullscreenControl:  nativeFullscreen,
             fullscreenControlOptions: { position: G.ControlPosition.RIGHT_TOP },
             zoomControl:        true,
             zoomControlOptions: { position: G.ControlPosition.RIGHT_CENTER },
@@ -114,6 +117,8 @@ async function initOverviewMap() {
             });
             overviewMap.controls[G.ControlPosition.RIGHT_CENTER].push(recenterBtn);
         }
+
+        if (!nativeFullscreen) addExpandControl(G, mapEl);
 
         // Full trip route (route mode) — Google Maps style: darker blue casing under a bright blue line
         var tripPath = null;
@@ -337,6 +342,43 @@ function setMarkerHighlight(index, active) {
 }
 
 /* ── 3. Helpers for the redesigned map ─────────────────────────────────── */
+var EXPAND_ICON =
+    '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+var COLLAPSE_ICON =
+    '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
+
+/** Fullscreen stand-in for browsers without the Fullscreen API (iPhone Safari). */
+function addExpandControl(G, mapEl) {
+    var pane = mapEl.closest('.map-pane');
+    if (!pane) return;
+
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'map-recenter-btn map-expand-btn';
+
+    function setExpanded(on) {
+        pane.classList.toggle('map-pane--expanded', on);
+        document.documentElement.classList.toggle('map-expanded', on);
+        var label = on ? 'Exit full screen map' : 'Full screen map';
+        btn.title = label;
+        btn.setAttribute('aria-label', label);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        btn.innerHTML = on ? COLLAPSE_ICON : EXPAND_ICON;
+    }
+
+    btn.addEventListener('click', function() {
+        setExpanded(!pane.classList.contains('map-pane--expanded'));
+    });
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && pane.classList.contains('map-pane--expanded')) setExpanded(false);
+    });
+
+    setExpanded(false);
+    overviewMap.controls[G.ControlPosition.RIGHT_TOP].push(btn);
+}
+
 function sheetActive() {
     return !!(window.resultsSheet && window.resultsSheet.isActive());
 }

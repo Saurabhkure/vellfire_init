@@ -287,7 +287,7 @@ var resultsSheet = (function() {
 
     handle.addEventListener('pointerdown', function(e) {
         if (!isActive()) return;
-        if (e.target.closest('.fuel-filter-bar')) return;   // let the EV / CNG switches take the tap
+        if (e.target.closest('.fuel-toggle')) return;   // let the EV / CNG switches take the tap
         drag = { startY: e.clientY, startHeight: sheet.offsetHeight, moved: false };
         handle.setPointerCapture(e.pointerId);
     });

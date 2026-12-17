@@ -84,6 +84,9 @@ class StationControllerResultsViewTest {
                 .andExpect(content().string(not(containsString("fuel-chip--more"))))
                 .andExpect(content().string(containsString("fuel-scroll-btn--next")))
                 .andExpect(content().string(containsString("EV Charging</span>")))
+                // EV shows only as a fuel chip, not as a badge in the card header; the EV switch still filters
+                .andExpect(content().string(not(containsString("ev-badge"))))
+                .andExpect(content().string(containsString("data-ev=\"1\"")))
                 .andExpect(content().string(containsString("LPG</span>")))
                 .andExpect(content().string(containsString("This pump keeps its secrets")))
                 .andExpect(content().string(containsString("Not available")))

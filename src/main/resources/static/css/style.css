@@ -687,6 +687,25 @@ body.ac-room .content-section { padding-bottom: 100vh; }
 
 .map-recenter-btn:hover { color: var(--teal); }
 
+.map-recenter-btn.map-expand-btn { margin: 10px 10px 0 0; }
+
+/* CSS full screen map — fallback where the Fullscreen API is missing (iPhone Safari) */
+.results-layout .map-pane.map-pane--expanded {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    z-index: 1000;
+    margin: 0;
+}
+
+.map-pane.map-pane--expanded .overview-map {
+    height: 100%;
+    margin: 0;
+    border: none;
+    border-radius: 0;
+}
+
+html.map-expanded, html.map-expanded body { overflow: hidden; }
+
 /* Station map pins: brand teardrop + number badge + name chip.
    AdvancedMarker anchors the content's bottom-centre on the point, so the pin is
    shifted right by (half its width − half the marker) to put the teardrop tip there. */
@@ -1206,17 +1225,6 @@ body.ac-room .content-section { padding-bottom: 100vh; }
     align-items: center;
     gap: .2rem;
     margin-left: .35rem;
-}
-
-.ev-badge {
-    flex-shrink: 0;
-    margin-left: .35rem;
-    padding: .1rem .45rem;
-    border-radius: 6px;
-    background: #e8eefb;
-    color: #1e3a8a;
-    font-size: .72rem;
-    font-weight: 600;
 }
 
 .star-icon { color: #f59e0b; font-size: .9rem; }
@@ -2021,7 +2029,6 @@ body.processing-open { overflow: hidden; }
     .card-company-short { display: inline; font-weight: 600; }
     .card-rating .rating-count { overflow: hidden; text-overflow: ellipsis; }
     .card-rating { margin-left: .2rem; }
-    .ev-badge { margin-left: .2rem; font-size: .64rem; padding: .05rem .35rem; }
     .star-icon { font-size: .8rem; }
     .status-pill { font-size: .68rem; padding: .2rem .5rem; gap: .25rem; }
     .status-pill .dot { width: 6px; height: 6px; }
@@ -2148,4 +2155,12 @@ body.processing-open { overflow: hidden; }
     .processing-headline span { display: inline; }
     .processing-sheet { padding: 1rem 1.25rem 1.1rem; }
     .processing-steps { gap: .5rem; }
+}
+
+/* iOS Safari zooms into any focused field under 16px and stays zoomed after the
+   keyboard closes. Keep form fields at 16px there (iOS only — other browsers keep the design size). */
+@supports (-webkit-touch-callout: none) {
+    .route-input,
+    .fb-textarea,
+    .sort-select { font-size: 16px; }
 }

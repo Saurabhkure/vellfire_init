@@ -107,7 +107,7 @@
                             </button>
                         </div>
                         <img class="fuel-filter-logo" th:src="@{/img/fuelup.gif}" alt="FuelUp"
-                             width="81" height="32" decoding="async"/>
+                             width="81" height="32" decoding="async" draggable="false"/>
                     </div>
                 </div>
 
@@ -162,7 +162,6 @@
                                             <span class="rating-count" th:if="${station.googleRatingCount != null}"
                                                   th:text="'(' + ${station.googleRatingCount} + ')'"></span>
                                         </span>
-                                        <span class="ev-badge" th:if="${hasEv}">EV Charging</span>
                                     </div>
                                 </div>
                                 <span class="status-pill status-open"   th:if="${station.openStatus == 'Open'}"><span class="dot dot-green"></span>Open</span>
