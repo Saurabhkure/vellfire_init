@@ -99,6 +99,7 @@ public class OutletEnrichmentService {
         station.setAmenities(amenityLabels(outlet.amenities()));
         station.setFuelBrands(outlet.fuelBrands());
         station.setCoco(outlet.coco());
+        station.setCngOnlyMatch(outlet.isCngOnly());
 
         // Google's explicit restroom value always wins. A dataset "toilet" only fills in an
         // unknown value; its absence never turns into UNAVAILABLE.

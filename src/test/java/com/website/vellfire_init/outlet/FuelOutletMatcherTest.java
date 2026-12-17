@@ -20,7 +20,7 @@ class FuelOutletMatcherTest {
     private static final double METER = 1.0 / 111_195.0;
 
     private static FuelOutletMatcher matcher(FuelOutlet... outlets) {
-        return new FuelOutletMatcher(FuelOutletIndex.of(List.of(outlets)), 75, 50);
+        return new FuelOutletMatcher(FuelOutletIndex.of(List.of(outlets)), 75, 50, 50);
     }
 
     private static FuelOutlet northBy(String id, String source, double meters) {
@@ -78,8 +78,33 @@ class FuelOutletMatcherTest {
     }
 
     @Test
+    void retailOutletWinsOverCloserCngOnlyRecord() {
+        FuelOutletMatcher matcher = matcher(northBy("cng-5", "cng", 5), northBy("iocl-30", "iocl", 30));
+
+        assertEquals("iocl-30", matcher.findMatch(LAT, LNG, StationBrand.UNKNOWN).orElseThrow().outlet().sourceId());
+        assertEquals("iocl-30", matcher.findMatch(LAT, LNG, StationBrand.INDIAN_OIL).orElseThrow().outlet().sourceId());
+    }
+
+    @Test
+    void cngOnlyRecordIsUsedWhenNoRetailOutletMatches() {
+        FuelOutletMatcher matcher = matcher(northBy("cng-20", "cng", 20), northBy("hpcl-10", "hpcl", 10));
+
+        // No Indian Oil outlet nearby, and Shell isn't in the dataset: both fall back to the CNG record.
+        for (StationBrand brand : List.of(StationBrand.INDIAN_OIL, StationBrand.SHELL)) {
+            OutletMatch match = matcher.findMatch(LAT, LNG, brand).orElseThrow();
+            assertEquals("cng-20", match.outlet().sourceId(), brand.name());
+            assertEquals(OutletMatchConfidence.LIKELY, match.confidence());
+        }
+    }
+
+    @Test
+    void cngOnlyRecordBeyondRadiusIsNotMatched() {
+        assertTrue(matcher(northBy("cng-60", "cng", 60)).findMatch(LAT, LNG, StationBrand.UNKNOWN).isEmpty());
+    }
+
+    @Test
     void emptyIndexIsUnavailable() {
-        FuelOutletMatcher matcher = new FuelOutletMatcher(FuelOutletIndex.empty(), 75, 50);
+        FuelOutletMatcher matcher = new FuelOutletMatcher(FuelOutletIndex.empty(), 75, 50, 50);
 
         assertFalse(matcher.isAvailable());
         assertTrue(matcher.findMatch(LAT, LNG, StationBrand.HP).isEmpty());

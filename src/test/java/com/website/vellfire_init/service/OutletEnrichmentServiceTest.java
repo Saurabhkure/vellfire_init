@@ -29,7 +29,7 @@ class OutletEnrichmentServiceTest {
             List.of("petrol"), List.of(), List.of("free_air"));
 
     private final OutletEnrichmentService service = new OutletEnrichmentService(
-            new FuelOutletMatcher(FuelOutletIndex.of(List.of(IOCL_OUTLET, HPCL_NO_TOILET)), 75, 50));
+            new FuelOutletMatcher(FuelOutletIndex.of(List.of(IOCL_OUTLET, HPCL_NO_TOILET)), 75, 50, 50));
 
     private static StationResult station(String name, double lat, WashroomAvailability washroom) {
         StationResult s = new StationResult();
@@ -104,6 +104,33 @@ class OutletEnrichmentServiceTest {
     }
 
     @Test
+    void cngOnlyMatchShowsJustCng() {
+        FuelOutlet cngOnly = new FuelOutlet("cng-c1", LAT + 0.05, LNG, FuelOutlet.CNG_ONLY_SOURCE, null, null,
+                List.of("cng"), List.of(), List.of());
+        OutletEnrichmentService withCng = new OutletEnrichmentService(
+                new FuelOutletMatcher(FuelOutletIndex.of(List.of(IOCL_OUTLET, cngOnly)), 75, 50, 50));
+        StationResult s = station("Shell Petrol Pump", LAT + 0.05, WashroomAvailability.UNKNOWN);
+
+        withCng.enrich(List.of(s));
+
+        assertEquals(List.of("CNG"), s.getDisplayFuelTypes());
+        assertTrue(s.isCngOnlyMatch());
+        assertEquals(OutletMatchConfidence.LIKELY, s.getOutletMatchConfidence());
+        assertTrue(s.getDisplayAmenities().isEmpty());
+        assertEquals(StationBrand.SHELL, s.getBrand());
+        assertEquals(WashroomAvailability.UNKNOWN, s.getWashroomAvailability());
+    }
+
+    @Test
+    void retailMatchIsNotCngOnly() {
+        StationResult s = station("Indian Oil - Test Fuels", LAT, WashroomAvailability.UNKNOWN);
+
+        service.enrich(List.of(s));
+
+        assertFalse(s.isCngOnlyMatch());
+    }
+
+    @Test
     void unknownTokensGetReadableLabelsAtTheEnd() {
         assertEquals(List.of("Petrol", "Hydrogen Fuel"), OutletEnrichmentService.fuelLabels(List.of("hydrogen_fuel", "petrol")));
         assertEquals(List.of("Washroom", "Air Pump"), OutletEnrichmentService.amenityLabels(List.of("air_pump", "toilet")));
@@ -112,7 +139,7 @@ class OutletEnrichmentServiceTest {
     @Test
     void emptyIndexSkipsEnrichment() {
         OutletEnrichmentService disabled = new OutletEnrichmentService(
-                new FuelOutletMatcher(FuelOutletIndex.empty(), 75, 50));
+                new FuelOutletMatcher(FuelOutletIndex.empty(), 75, 50, 50));
         StationResult s = station("Indian Oil", LAT, WashroomAvailability.UNKNOWN);
 
         disabled.enrich(List.of(s));

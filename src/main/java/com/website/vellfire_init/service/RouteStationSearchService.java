@@ -70,6 +70,19 @@ public class RouteStationSearchService {
 
     public SearchResponse search(double sourceLat, double sourceLng,
                                  double destLat,   double destLng) {
+        SearchTimer timer = new SearchTimer("route");
+        try {
+            return timer.finish(search(sourceLat, sourceLng, destLat, destLng, timer));
+        } catch (RuntimeException ex) {
+            timer.failed(ex);
+            throw ex;
+        } finally {
+            timer.log();
+        }
+    }
+
+    private SearchResponse search(double sourceLat, double sourceLng,
+                                  double destLat,   double destLng, SearchTimer timer) {
 
         // ── Step 1: OSRM route ──────────────────────────────────────────────
         String osrmUrl = String.format(
@@ -80,11 +93,12 @@ public class RouteStationSearchService {
 
         OsrmResponse osrm;
         try {
-            osrm = restClient.get()
+            osrm = timer.time("osrm", () -> restClient.get()
                     .uri(osrmUrl)
                     .retrieve()
-                    .body(OsrmResponse.class);
+                    .body(OsrmResponse.class));
         } catch (Exception ex) {
+            timer.set("osrm_failed", true);
             log.error("OSRM call failed: {}", ex.getMessage(), ex);
             return new SearchResponse("Could not fetch route from OSRM. Please try again.");
         }
@@ -98,6 +112,7 @@ public class RouteStationSearchService {
         String polyline = osrm.routes.get(0).geometry;
         double distanceKm = osrm.routes.get(0).distance / 1000.0;
         long   durationSec = (long) osrm.routes.get(0).duration;
+        timer.set("route_km", Math.round(distanceKm));
 
         log.debug("OSRM polyline length={} distance={}km duration={}s",
                 polyline.length(), String.format("%.1f", distanceKm), durationSec);
@@ -118,12 +133,14 @@ public class RouteStationSearchService {
 
         PlacesTextSearchResponse placesResponse;
         try {
-            placesResponse = fetchAllPages(body);
+            placesResponse = fetchAllPages(body, timer);
         } catch (Exception ex) {
+            timer.set("google_failed", true);
             log.error("Google Places searchText failed: {}", ex.getMessage(), ex);
             return new SearchResponse("Could not search for stations along the route. Please try again.");
         }
 
+        timer.set("google_results", placesResponse.places.size());
         if (placesResponse.places.isEmpty()) {
             return new SearchResponse("No petrol pumps found along this route.");
         }
@@ -199,7 +216,7 @@ public class RouteStationSearchService {
         log.debug("Mapped {} stations for route results", stations.size());
 
         // ── Step 3: Fuel outlet dataset enrichment ──────────────────────────
-        outletEnrichmentService.enrich(stations);
+        timer.run("enrich", () -> outletEnrichmentService.enrich(stations));
 
         // ── Step 4: Nearest first (Google returns route results in its own relevance order) ──
         SearchResponse resp = new SearchResponse(StationRanking.nearestFirst(stations));
@@ -215,6 +232,11 @@ public class RouteStationSearchService {
      * logged and the pages fetched so far are returned.
      */
     PlacesTextSearchResponse fetchAllPages(Map<String, Object> baseBody) {
+        return fetchAllPages(baseBody, new SearchTimer("route"));
+    }
+
+    /** As {@link #fetchAllPages(Map)}, recording each page's duration in {@code timer} ({@code google_each_ms}). */
+    PlacesTextSearchResponse fetchAllPages(Map<String, Object> baseBody, SearchTimer timer) {
         int maxPages = Math.max(1, Math.min(GOOGLE_MAX_PAGES, routeMaxPages));
         PlacesTextSearchResponse merged = new PlacesTextSearchResponse();
         merged.places = new ArrayList<>();
@@ -229,14 +251,14 @@ public class RouteStationSearchService {
 
             PlacesTextSearchResponse resp;
             try {
-                resp = restClient.post()
+                resp = timer.timeEach("google", () -> restClient.post()
                         .uri(PLACES_URL)
                         .header("X-Goog-Api-Key", apiKey)
                         .header("X-Goog-FieldMask", FIELD_MASK)
                         .contentType(MediaType.APPLICATION_JSON)
                         .body(body)
                         .retrieve()
-                        .body(PlacesTextSearchResponse.class);
+                        .body(PlacesTextSearchResponse.class));
             } catch (Exception ex) {
                 if (page == 1) throw ex;
                 log.warn("Places searchText page {} failed — keeping {} results from earlier pages: {}",

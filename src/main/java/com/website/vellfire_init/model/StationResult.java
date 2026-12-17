@@ -55,6 +55,7 @@ public class StationResult {
     private OutletMatchConfidence outletMatchConfidence;
     private Long outletMatchDistanceMeters;
     private StationBrand datasetBrand;
+    private boolean cngOnlyMatch;
 
     // ---- Maps hand-off ----
     private String mapsUrl;
@@ -141,6 +142,10 @@ public class StationResult {
 
     public StationBrand getDatasetBrand() { return datasetBrand; }
     public void setDatasetBrand(StationBrand datasetBrand) { this.datasetBrand = datasetBrand; }
+
+    /** True when the only dataset match is a CNG-only record: CNG is known, other fuels are not. */
+    public boolean isCngOnlyMatch() { return cngOnlyMatch; }
+    public void setCngOnlyMatch(boolean cngOnlyMatch) { this.cngOnlyMatch = cngOnlyMatch; }
 
     public String getMapsUrl() { return mapsUrl; }
     public void setMapsUrl(String mapsUrl) { this.mapsUrl = mapsUrl; }

@@ -43,14 +43,29 @@ public class StationSearchService {
     }
 
     public SearchResponse search(double originLat, double originLng) {
+        SearchTimer timer = new SearchTimer("nearby");
+        try {
+            return timer.finish(search(originLat, originLng, timer));
+        } catch (RuntimeException ex) {
+            timer.failed(ex);
+            throw ex;
+        } finally {
+            timer.log();
+        }
+    }
+
+    private SearchResponse search(double originLat, double originLng, SearchTimer timer) {
 
         // Step 1: Google Places nearby search
-        GooglePlacesResponse placesResponse = googlePlacesClient.searchNearby(originLat, originLng);
+        GooglePlacesResponse placesResponse = timer.time("google",
+                () -> googlePlacesClient.searchNearby(originLat, originLng));
         if (placesResponse == null) {
+            timer.set("google_failed", true);
             return new SearchResponse("Unable to reach Google Places. Please try again later.");
         }
 
         List<GooglePlacesResponse.PlaceDto> places = placesResponse.getPlaces();
+        timer.set("google_results", places != null ? places.size() : 0);
         if (places == null || places.isEmpty()) {
             return new SearchResponse("No petrol pumps found in the search area.");
         }
@@ -86,7 +101,7 @@ public class StationSearchService {
         }
 
         // Step 3b: Fuel types, amenities and brand from the fuel outlet dataset
-        outletEnrichmentService.enrich(stations);
+        timer.run("enrich", () -> outletEnrichmentService.enrich(stations));
 
         // Step 4: Select routing destination (navigation point or place location fallback)
         List<StationResult> routableStations = new ArrayList<>();
@@ -102,20 +117,26 @@ public class StationSearchService {
         // Step 5: Ola Maps Distance Matrix — in batches, so one rejected request only
         // affects that batch's stations rather than every result.
         boolean partialFailure = false;
+        int failedBatches = 0;
         int batchSize = Math.max(1, matrixBatchSize);
         for (int from = 0; from < routableStations.size(); from += batchSize) {
             List<StationResult> batch = routableStations.subList(from, Math.min(from + batchSize, routableStations.size()));
-            if (!applyMatrixBatch(originLat, originLng, batch)) {
+            if (!timer.timeEach("ola", () -> applyMatrixBatch(originLat, originLng, batch))) {
                 partialFailure = true;
+                failedBatches++;
             }
         }
+        timer.set("routable", routableStations.size());
+        timer.set("ola_failed_batches", failedBatches);
 
         // Step 6: Side analysis for stations with a successful polyline
-        for (StationResult station : routableStations) {
-            if (station.isRoutingSuccessful()) {
-                sideAnalysisService.analyse(station);
+        timer.run("side", () -> {
+            for (StationResult station : routableStations) {
+                if (station.isRoutingSuccessful()) {
+                    sideAnalysisService.analyse(station);
+                }
             }
-        }
+        });
 
         // Step 7: Set Maps URL (Google Maps place page using place ID)
         for (StationResult station : stations) {

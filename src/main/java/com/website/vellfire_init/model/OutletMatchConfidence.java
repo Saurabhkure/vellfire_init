@@ -4,6 +4,9 @@ package com.website.vellfire_init.model;
 public enum OutletMatchConfidence {
     /** Brand detected from the Google name agrees with the outlet, and the outlet is close by. */
     CONFIRMED,
-    /** Brand could not be detected from the Google name; the outlet is very close by. */
+    /**
+     * Brand could not be detected from the Google name and the outlet is very close by, or the
+     * only match is a nearby CNG-only record.
+     */
     LIKELY
 }

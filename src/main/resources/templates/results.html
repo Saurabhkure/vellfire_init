@@ -251,6 +251,8 @@
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
                             </button>
                             </div>
+                            <!-- Matched only a CNG station record: CNG is known, the pump's other fuels are not -->
+                            <p class="fuel-note" th:if="${station.cngOnlyMatch}">Other fuels not known</p>
                             <p class="fuel-chips fuel-chips--empty" th:if="${station.displayFuelTypes.isEmpty()}">
                                 This pump keeps its secrets
                             </p>
@@ -316,7 +318,8 @@
                     </div>
 
                     <p class="data-attribution">
-                        Fuel types &amp; amenities: India Fuel Outlets dataset, CC BY 4.0
+                        Fuel types &amp; amenities: India Fuel Outlets dataset, CC BY 4.0.
+                        CNG stations: GAIL, MNGL, IGL, MGL, Adani Total Gas and other public CNG station lists
                     </p>
                 </div>
             </section>

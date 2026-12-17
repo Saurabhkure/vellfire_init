@@ -1405,6 +1405,14 @@ body.ac-room .content-section { padding-bottom: 100vh; }
     color: var(--text-muted);
 }
 
+/* Under the chips when only CNG is known for a pump */
+.fuel-note {
+    margin: .3rem 1.1rem 0;
+    font-size: .72rem;
+    font-style: italic;
+    color: var(--text-muted);
+}
+
 /* "+N more" after the amenity preview */
 .more-count {
     font-size: .75rem;
@@ -2027,6 +2035,7 @@ body.processing-open { overflow: hidden; }
     .side-badge { font-size: .66rem; }
 
     .fuel-scroller, .fuel-chips--empty { margin: .1rem .85rem 0; }
+    .fuel-note { margin: .25rem .85rem 0; }
     .fuel-chip { font-size: .72rem; gap: .25rem; padding: .4rem .55rem; }
     .fuel-chip svg { width: 13px; height: 13px; }
 

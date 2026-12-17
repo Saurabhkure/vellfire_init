@@ -17,9 +17,20 @@ public record FuelOutlet(
         List<String> fuelBrands,
         List<String> amenities) {
 
+    /**
+     * {@code source} of records added by {@code tools/fuel-outlets/merge-cng.mjs} for CNG stations
+     * that are not near any retail outlet. They carry only the {@code cng} fuel token.
+     */
+    public static final String CNG_ONLY_SOURCE = "cng";
+
     public FuelOutlet {
         fuels = fuels == null ? List.of() : List.copyOf(fuels);
         fuelBrands = fuelBrands == null ? List.of() : List.copyOf(fuelBrands);
         amenities = amenities == null ? List.of() : List.copyOf(amenities);
+    }
+
+    /** True for a CNG-only record: we know the station sells CNG, nothing else about it. */
+    public boolean isCngOnly() {
+        return CNG_ONLY_SOURCE.equalsIgnoreCase(source);
     }
 }
